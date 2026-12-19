@@ -177,7 +177,7 @@ export const DEFAULT_CRUCIFIX_OPTIONS: ModelNormalizeOptions = {
 };
 
 export const DEFAULT_ELIZABETH_OPTIONS: ModelNormalizeOptions = {
-  targetHeight: 1.48,
+  targetHeight: 1.5,
   albedoScale: 0.9,
   maxEnvMapIntensity: 0.74,
   maxAnisotropy: 2,

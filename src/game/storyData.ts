@@ -131,7 +131,7 @@ export const ZONE_METADATA: Record<
     tapeMarker: 'WSH-1984 // INPATIENT',
   },
   forensic_wing: {
-    title: 'Wretchwood State Hospital — Diagnostic & Forensic Spine',
+    title: 'Wretchwood State Hospital — Forensic Wing and Doctors Lounge',
     subtitle: 'Standalone Pavilion · Blood Bank/Stat Lab, Radiology, 8-Bed ICU, B1-East Freight Lift, Coroner & Detention',
     tapeMarker: 'WSH-1984 // DIAGNOSTIC',
   },
@@ -210,7 +210,7 @@ export const CHAPTER_CARDS: Record<ZoneId, ChapterCardData> = {
   },
   forensic_wing: {
     number: '1984 // DIAGNOSTIC',
-    title: 'Diagnostic, 8-Bed ICU & Forensic Spine',
+    title: 'Forensic Wing and Doctors Lounge',
     subtitle: 'Blood Bank/Stat Lab, Radiology, 8-Bed ICU, B1-East Freight Lift, Coroner & Detention',
   },
   second_floor: {

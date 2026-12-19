@@ -585,31 +585,31 @@ export const PaperInspectModal: React.FC<PaperInspectModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-30 flex h-[100dvh] w-[100dvw] flex-col bg-[#050608]/94 text-[#E8E6E1]">
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#1E242B] bg-[#090B0E] px-3 py-2 sm:px-5 sm:py-2.5">
+    <div className="fixed inset-0 z-30 flex h-[100dvh] w-[100dvw] flex-col bg-[#060807]/95 text-[#E6EFE7]">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#1E2620] bg-[#0A0D0B] px-3 py-2 sm:px-5 sm:py-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <FileText className="h-4 w-4 shrink-0 text-[#F59E0B]" />
-            <h2 className="font-display text-lg sm:text-xl font-semibold text-white truncate">
+            <FileText className="h-4 w-4 shrink-0 text-[#52c844]" />
+            <h2 className="font-display text-lg sm:text-xl font-semibold text-[#E8FCE5] truncate">
               {spec.title}
             </h2>
-            <span className="hidden sm:inline font-mono-osd text-xs text-[#6B7280]">·</span>
-            <span className="hidden sm:inline font-mono-osd text-xs text-[#F59E0B]">
+            <span className="hidden sm:inline font-mono-osd text-xs text-[#4B5E4E]">·</span>
+            <span className="hidden sm:inline font-mono-osd text-xs text-[#52c844]">
               {spec.code}
             </span>
           </div>
-          <div className="truncate font-mono-osd text-[11px] text-[#9CA3AF]">
+          <div className="truncate font-mono-osd text-[11px] text-[#8E9B90]">
             {spec.subtitle ?? spec.header}
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <div className="flex items-center border border-[#2C3540] bg-[#14181F]">
+          <div className="flex items-center border border-[#242D26] bg-[#121814]">
             <button
               type="button"
               onClick={() => applyZoom(zoomTargetRef.current - ZOOM_STEP)}
               disabled={zoomPct <= 100}
-              className="inline-flex min-h-[40px] min-w-[38px] items-center justify-center px-2 text-[#E8E6E1] hover:text-[#F59E0B] disabled:opacity-35"
+              className="inline-flex min-h-[40px] min-w-[38px] items-center justify-center px-2 text-[#DDFBE0] hover:text-[#52c844] disabled:opacity-35"
               aria-label="Zoom out paper"
             >
               <ZoomOut className="h-4 w-4" />
@@ -618,7 +618,7 @@ export const PaperInspectModal: React.FC<PaperInspectModalProps> = ({
               type="button"
               onClick={() => applyZoom(1)}
               disabled={zoomPct <= 100}
-              className="min-h-[40px] border-x border-[#232A33] px-2 font-mono-osd text-[11px] text-[#F59E0B] tabular-nums disabled:text-[#9CA3AF]"
+              className="min-h-[40px] border-x border-[#1E2620] px-2 font-mono-osd text-[11px] text-[#52c844] tabular-nums disabled:text-[#8E9B90]"
               aria-label="Reset paper zoom"
             >
               {zoomPct}%
@@ -627,7 +627,7 @@ export const PaperInspectModal: React.FC<PaperInspectModalProps> = ({
               type="button"
               onClick={() => applyZoom(zoomTargetRef.current + ZOOM_STEP)}
               disabled={zoomPct >= Math.round(MAX_ZOOM * 100)}
-              className="inline-flex min-h-[40px] min-w-[38px] items-center justify-center px-2 text-[#E8E6E1] hover:text-[#F59E0B] disabled:opacity-35"
+              className="inline-flex min-h-[40px] min-w-[38px] items-center justify-center px-2 text-[#DDFBE0] hover:text-[#52c844] disabled:opacity-35"
               aria-label="Zoom in paper"
             >
               <ZoomIn className="h-4 w-4" />
@@ -637,16 +637,16 @@ export const PaperInspectModal: React.FC<PaperInspectModalProps> = ({
           <button
             type="button"
             onClick={handleToggleFlip}
-            className="inline-flex min-h-[40px] sm:min-h-[44px] items-center justify-center gap-1.5 border border-[#2C3540] bg-[#14181F] px-3 py-2 font-mono-osd text-xs text-[#E8E6E1] hover:border-[#F59E0B] hover:text-white whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[40px] sm:min-h-[44px] items-center justify-center gap-1.5 border border-[#242D26] bg-[#121814] px-3 py-2 font-mono-osd text-xs text-[#DDFBE0] hover:border-[#52c844] hover:text-white whitespace-nowrap shrink-0"
           >
-            <RotateCw className="h-4 w-4 text-[#F59E0B]" />
+            <RotateCw className="h-4 w-4 text-[#52c844]" />
             <span>{flipped ? 'Front' : 'Flip'}</span>
           </button>
 
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[40px] sm:min-h-[44px] items-center justify-center gap-1.5 border border-[#F59E0B] bg-[#F59E0B] px-3 py-2 font-mono-osd text-xs font-semibold text-[#090B0E] hover:bg-[#fbbf24] whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[40px] sm:min-h-[44px] items-center justify-center gap-1.5 border border-[#52c844] bg-[#52c844] px-3 py-2 font-mono-osd text-xs font-semibold text-[#060807] hover:bg-[#9be890] whitespace-nowrap shrink-0"
           >
             <X className="h-4 w-4" />
             <span>Store in Notebook</span>
@@ -714,7 +714,7 @@ export const PaperInspectModal: React.FC<PaperInspectModalProps> = ({
         )}
       </div>
 
-      <footer className="shrink-0 border-t border-[#1E242B] bg-[#090B0E] px-4 py-2 text-center font-mono-osd text-[11px] text-[#9CA3AF]">
+      <footer className="shrink-0 border-t border-[#1E2620] bg-[#0A0D0B] px-4 py-2 text-center font-mono-osd text-[11px] text-[#8E9B90]">
         Drag to tilt & examine sheet · Pinch to zoom · Tap Flip or Store in Notebook
       </footer>
     </div>

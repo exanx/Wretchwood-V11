@@ -58,6 +58,7 @@ export interface SurgeonTickContext {
   playerSprinting: boolean;
   playerCrouching: boolean;
   playerHidden: boolean;
+  playerUnderBed?: boolean;
   playerInvisible?: boolean;
   hideCompromised: boolean;
   playerNoiseDb?: number;
@@ -77,6 +78,7 @@ export interface SurgeonTickContext {
   onAlertSting: (enemyPos: THREE.Vector3) => void;
   onDoorCheckCue: (enemyPos: THREE.Vector3) => void;
   onOpenDoor: (door: SwingingDoor, enemyPos: THREE.Vector3) => void;
+  onForceOpenLocker?: (lockerId: string, enemyPos: THREE.Vector3) => void;
   onFootstep: (enemyPos: THREE.Vector3, volume: number) => void;
   onCeilingJumpDown?: (enemyPos: THREE.Vector3) => void;
   onHauntPhaseChange?: (phase: SurgeonHauntPhase, countdownSec: number) => void;
@@ -1047,11 +1049,13 @@ function isEnemyPosBlocked(
   x: number,
   z: number,
   colliders: AabbCollider[],
-  doors: SwingingDoor[]
+  doors: SwingingDoor[],
+  ignoreCrawlable = false
 ): { blocked: boolean; door: SwingingDoor | null } {
-  const r = ENEMY_COLLISION_RADIUS;
+  const r = ignoreCrawlable ? 0.24 : ENEMY_COLLISION_RADIUS;
   for (const c of colliders) {
     if (!c.active || c.isDoor) continue;
+    if (ignoreCrawlable && c.crawlableUnder) continue;
     if (x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ) {
       return { blocked: true, door: null };
     }
@@ -1341,6 +1345,17 @@ export class SurgeonDirector {
   private loungeResolveWalked = 0;
   private loungeResolveAwayTarget = { x: 0, z: 0 };
   private loungeResolveIsBed = false;
+  private floorCrawlHunt = false;
+  private unseenSearchPhase: 'none' | 'searching' | 'approach_vanish' | 'pause_vanish' = 'none';
+  private unseenSearchTimer = 0;
+  private unseenSearchPause = 0;
+  private unseenSearchCueTimer = 10.0;
+  private unseenSearchApproachTimer = 0;
+  private unseenVanishSpot = { x: 0, z: 0 };
+  private unseenVanishLook = { x: 0, z: 0 };
+  private forcedLockerOpenTimer = 0;
+  private forcedLockerOpenId: string | null = null;
+  private static readonly UNSEEN_SEARCH_DURATION = 60.0;
 
   public isLoaded(): boolean {
     return this.asset !== null;
@@ -1798,6 +1813,21 @@ export class SurgeonDirector {
     seatZ = -14.85,
     seatYaw = Math.PI / 2
   ): void {
+    // Idempotent guard: avoid double-spawning/flickering when preloaded behind a pausing tip
+    if (
+      this.activeZoneId === zone.zoneId &&
+      this.loungeSequence === 'awaiting_turn' &&
+      this.hauntPhase === 'active'
+    ) {
+      if (this.asset && this.asset.root.parent !== scene) {
+        scene.add(this.asset.root);
+      }
+      if (this.asset) {
+        this.asset.root.visible = true;
+      }
+      return;
+    }
+
     this.activeZoneId = zone.zoneId;
     this.attachedRoot = scene;
     let grid = this.navCache.get(zone.zoneId);
@@ -1836,6 +1866,11 @@ export class SurgeonDirector {
     this.loungeResolveTimer = 0;
     this.loungeResolveWalked = 0;
     this.loungeResolveIsBed = false;
+    this.floorCrawlHunt = false;
+    this.unseenSearchPhase = 'none';
+    this.unseenSearchTimer = 0;
+    this.forcedLockerOpenTimer = 0;
+    this.forcedLockerOpenId = null;
 
     this.position.set(seatX, 0, seatZ);
     this.yaw = seatYaw;
@@ -2301,6 +2336,11 @@ export class SurgeonDirector {
     this.pendingDoor = null;
     this.inspectLockerTarget = null;
     this.loungeResolvePhase = 'none';
+    this.floorCrawlHunt = false;
+    this.unseenSearchPhase = 'none';
+    this.unseenSearchTimer = 0;
+    this.forcedLockerOpenTimer = 0;
+    this.forcedLockerOpenId = null;
     this.peekGlitchIntensity = 0;
     this.peekGlitchCueCooldown = 0;
     this.setPose('floating', 0.25);
@@ -2658,7 +2698,7 @@ export class SurgeonDirector {
         const totalFade = FADE_TRANSITION_DURATION + 0.35;
         const t = smoothstep01(1 - this.phaseTimer / totalFade);
         this.applyModelOpacity(1 - t);
-        this.hoverY = 0.08 + t * 0.52 + Math.sin(elapsed * 2.8) * 0.08;
+        this.hoverY = 0.08 + t * 0.82 + Math.sin(elapsed * 2.8) * 0.07;
         this.facePoint(playerPos.x, playerPos.z, dt, 4.2);
         this.setPose('floating', 0.25);
       }
@@ -2678,30 +2718,72 @@ export class SurgeonDirector {
       return;
     }
 
-    // 1B. Part 1D scripted stealth resolution in Doctor's Lounge:
-    // Surgeon walks up to hiding spot, pauses ~2s, turns away, walks ~3 steps, floats slightly up & despawns.
-    if (this.isFirstLoungeHunt && this.hauntPhase === 'active') {
+    // 1B. Intelligent hiding resolution:
+    // - If unseen with lights OFF inside a locker or under a bed: search nearby for 60s,
+    //   then move right in front of the player, pause briefly, float up & fade out.
+    // - If seen entering a locker: walk up, yank the door open, and catch the player.
+    // - If seen crawling under a bed: drop into floor-crawl mode and hunt under the bed.
+    if (this.hauntPhase === 'active' && !ctx.playerInvisible) {
       const hasPersonalLightNow = ctx.flashlightOn || ctx.heavyTorchOn;
-      if (this.loungeResolvePhase === 'none') {
-        if (ctx.playerHidden && !ctx.hideCompromised && !hasPersonalLightNow) {
-          this.loungeResolvePhase = 'approach';
-          this.loungeResolveTimer = 0;
-          this.loungeResolveWalked = 0;
-          if (ctx.activeLocker) {
-            this.loungeResolveIsBed = false;
-            this.loungeResolveSpot = { ...ctx.activeLocker.standPos };
-            this.loungeResolveLook = { ...ctx.activeLocker.lookPos };
-          } else {
-            this.loungeResolveIsBed = true;
-            this.loungeResolveSpot = { x: playerPos.x, z: playerPos.z };
-            this.loungeResolveLook = { x: playerPos.x, z: playerPos.z };
+      const distToPlayerNow = Math.hypot(playerPos.x - this.position.x, playerPos.z - this.position.z);
+      this.lastDistToPlayer = distToPlayerNow;
+
+      // Track whether the Surgeon is actively crawling on the floor under a bed
+      if (ctx.playerHidden && ctx.hideCompromised && ctx.playerUnderBed && !ctx.activeLocker) {
+        this.floorCrawlHunt = true;
+      } else if (!ctx.playerHidden || !ctx.playerUnderBed) {
+        this.floorCrawlHunt = false;
+      }
+
+      // A) Compromised LOCKER: rush to locker, yank it open, catch player
+      if (ctx.playerHidden && ctx.hideCompromised && ctx.activeLocker) {
+        this.unseenSearchPhase = 'none';
+        this.loungeResolvePhase = 'none';
+        this.floorCrawlHunt = false;
+        this.currentlySpottedFlag = true;
+        this.state = 'chase';
+        const stand = ctx.activeLocker.standPos;
+        const distStand = Math.hypot(stand.x - this.position.x, stand.z - this.position.z);
+
+        if (this.forcedLockerOpenId === ctx.activeLocker.id && this.forcedLockerOpenTimer > 0) {
+          this.forcedLockerOpenTimer -= dt;
+          this.facePoint(ctx.activeLocker.lookPos.x, ctx.activeLocker.lookPos.z, dt, 12.0);
+          this.setPose('idle', 0.16);
+          this.syncModelAndAnimation(dt, 0, distToPlayerNow);
+          if (this.forcedLockerOpenTimer <= 0) {
+            this.forcedLockerOpenId = null;
+            if (ctx.difficulty === 'easy') {
+              ctx.onNonLethalScare(this.position);
+              this.beginVanishing(ctx, true);
+              return;
+            }
+            this.state = 'attack_cooldown';
+            this.attackCooldownTimer = 2.1;
+            ctx.onAttackHit(this.position);
           }
+          return;
+        }
+
+        if (distStand <= 0.88) {
+          this.waypoints = [];
+          this.forcedLockerOpenId = ctx.activeLocker.id;
+          this.forcedLockerOpenTimer = 0.42;
+          this.facePoint(ctx.activeLocker.lookPos.x, ctx.activeLocker.lookPos.z, dt, 14.0);
+          ctx.onForceOpenLocker?.(ctx.activeLocker.id, this.position);
+          ctx.onAlertSting(this.position);
+          this.setPose('idle', 0.14);
+          this.syncModelAndAnimation(dt, 0, distToPlayerNow);
+          return;
+        }
+
+        if (this.pathTimer <= 0 || this.waypoints.length === 0) {
+          this.pathTimer = PATH_RECALC_INTERVAL;
           const route =
             this.navGrid.findPath(
               this.position.x,
               this.position.z,
-              this.loungeResolveSpot.x,
-              this.loungeResolveSpot.z,
+              stand.x,
+              stand.z,
               zone.swingingDoors,
               zone.colliders,
               false
@@ -2709,56 +2791,180 @@ export class SurgeonDirector {
             this.navGrid.findPath(
               this.position.x,
               this.position.z,
-              this.loungeResolveSpot.x,
-              this.loungeResolveSpot.z,
+              stand.x,
+              stand.z,
               zone.swingingDoors,
               zone.colliders,
               true
             );
-          this.waypoints = route && route.length > 0 ? route : [];
+          this.waypoints = route && route.length > 0 ? route : [{ x: stand.x, z: stand.z }];
           this.waypointIdx = 0;
-          this.pathTimer = PATH_RECALC_INTERVAL;
-          this.currentlySpottedFlag = false;
         }
+
+        let movedSpeed = 0;
+        if (this.waypointIdx < this.waypoints.length) {
+          const wp = this.waypoints[this.waypointIdx];
+          const wx = wp.x - this.position.x;
+          const wz = wp.z - this.position.z;
+          const distWp = Math.hypot(wx, wz);
+          if (distWp < 0.34) {
+            this.waypointIdx += 1;
+          } else {
+            const dirX = wx / distWp;
+            const dirZ = wz / distWp;
+            this.faceDirection(dirX, dirZ, dt, 10.5);
+            const step = Math.min(distWp, (this.isFirstLoungeHunt ? 2.35 : 3.25) * dt);
+            const nx = this.position.x + dirX * step;
+            const nz = this.position.z + dirZ * step;
+            const blk = isEnemyPosBlocked(nx, nz, zone.colliders, zone.swingingDoors);
+            if (!blk.blocked) {
+              this.position.x = nx;
+              this.position.z = nz;
+              movedSpeed = step / Math.max(0.0001, dt);
+            } else if (blk.door && !blk.door.isOpen && !blk.door.locked && !blk.door.permanentlyLocked) {
+              ctx.onOpenDoor(blk.door, this.position);
+            }
+          }
+        }
+        if (movedSpeed > 0.2) {
+          this.setPose('walk', 0.2);
+          this.stepDistAccum += movedSpeed * dt;
+          if (this.stepDistAccum >= 0.92) {
+            this.stepDistAccum = 0;
+            ctx.onFootstep(this.position, 0.72);
+          }
+        }
+        this.syncModelAndAnimation(dt, movedSpeed, distToPlayerNow);
+        return;
       }
 
-      if (this.loungeResolvePhase !== 'none') {
-        const distToPlayerNow = Math.hypot(playerPos.x - this.position.x, playerPos.z - this.position.z);
-        this.lastDistToPlayer = distToPlayerNow;
-
-        if (!ctx.playerHidden || ctx.hideCompromised || hasPersonalLightNow) {
-          // Player left cover, toggled Flashlight ON, or released breath too early -> catch/chase
-          this.loungeResolvePhase = 'none';
-          this.state = 'chase';
-          this.sightMemoryTimer = 6.0;
-          this.targetPos.set(playerPos.x, playerPos.z);
-          this.pathTimer = 0;
-        } else if (this.loungeResolvePhase === 'approach') {
-          this.currentlySpottedFlag = false;
-          const distToSpot = Math.hypot(
-            this.loungeResolveSpot.x - this.position.x,
-            this.loungeResolveSpot.z - this.position.z
-          );
-          const arrivalDist = this.loungeResolveIsBed ? 1.45 : 0.62;
-          if (distToSpot <= arrivalDist) {
-            this.loungeResolvePhase = 'pause';
-            this.loungeResolveTimer = 2.0;
-            this.waypoints = [];
-            this.setPose('idle', 0.22);
-            ctx.onDoorCheckCue(this.position);
-            ctx.onHumPulse?.(this.position, 0.95);
-            this.syncModelAndAnimation(dt, 0, distToPlayerNow);
+      // B) Compromised UNDER BED: crawl on the floor straight toward the player & catch
+      if (this.floorCrawlHunt && ctx.playerHidden && ctx.hideCompromised && ctx.playerUnderBed) {
+        this.unseenSearchPhase = 'none';
+        this.loungeResolvePhase = 'none';
+        this.currentlySpottedFlag = true;
+        this.state = 'chase';
+        const dxBed = playerPos.x - this.position.x;
+        const dzBed = playerPos.z - this.position.z;
+        const distBed = Math.hypot(dxBed, dzBed);
+        if (distBed <= 1.38) {
+          this.facePoint(playerPos.x, playerPos.z, dt, 14.0);
+          if (ctx.difficulty === 'easy') {
+            ctx.onNonLethalScare(this.position);
+            this.floorCrawlHunt = false;
+            this.beginVanishing(ctx, true);
             return;
           }
+          this.state = 'attack_cooldown';
+          this.attackCooldownTimer = 2.1;
+          ctx.onAttackHit(this.position);
+          this.setPose('crawl', 0.16);
+          this.syncModelAndAnimation(dt, 0, distBed);
+          return;
+        }
+        const dirX = dxBed / (distBed || 1);
+        const dirZ = dzBed / (distBed || 1);
+        this.faceDirection(dirX, dirZ, dt, 9.5);
+        const step = Math.min(distBed, (this.isFirstLoungeHunt ? 1.85 : 2.35) * dt);
+        const nx = this.position.x + dirX * step;
+        const nz = this.position.z + dirZ * step;
+        const blk = isEnemyPosBlocked(nx, nz, zone.colliders, zone.swingingDoors, true);
+        let movedSpeed = 0;
+        if (!blk.blocked) {
+          this.position.x = nx;
+          this.position.z = nz;
+          movedSpeed = step / Math.max(0.0001, dt);
+        } else if (blk.door && !blk.door.isOpen && !blk.door.locked && !blk.door.permanentlyLocked) {
+          ctx.onOpenDoor(blk.door, this.position);
+        } else {
+          // Try gentle axis slide under tight bed corners
+          const sx = isEnemyPosBlocked(this.position.x + dirX * step, this.position.z, zone.colliders, zone.swingingDoors, true);
+          const sz = isEnemyPosBlocked(this.position.x, this.position.z + dirZ * step, zone.colliders, zone.swingingDoors, true);
+          if (!sx.blocked) {
+            this.position.x += dirX * step;
+            movedSpeed = step / Math.max(0.0001, dt);
+          } else if (!sz.blocked) {
+            this.position.z += dirZ * step;
+            movedSpeed = step / Math.max(0.0001, dt);
+          }
+        }
+        this.setPose('crawl', 0.22);
+        this.stepDistAccum += movedSpeed * dt;
+        if (this.stepDistAccum >= 0.85 && movedSpeed > 0.15) {
+          this.stepDistAccum = 0;
+          ctx.onFootstep(this.position, 0.56);
+        }
+        this.syncModelAndAnimation(dt, movedSpeed, distBed);
+        return;
+      }
 
-          if (this.pathTimer <= 0 || this.waypoints.length === 0) {
-            this.pathTimer = PATH_RECALC_INTERVAL;
-            const route =
+      // C) Unseen with lights OFF inside a locker or under a bed:
+      // Search around for ~1 full minute (60s), then appear directly in front of the player, float up, and fade out!
+      const isCleanlyHiddenDark = ctx.playerHidden && !ctx.hideCompromised && !hasPersonalLightNow;
+      if (isCleanlyHiddenDark) {
+        if (this.unseenSearchPhase === 'none') {
+          this.unseenSearchPhase = 'searching';
+          this.unseenSearchTimer = 0;
+          this.unseenSearchPause = 0.8;
+          this.unseenSearchCueTimer = 9.0;
+          this.unseenSearchApproachTimer = 0;
+          this.loungeResolvePhase = 'none';
+          this.waypoints = [];
+          this.waypointIdx = 0;
+        }
+        // Hold active timer while conducting the 1-minute search
+        this.phaseTimer = Math.max(this.phaseTimer, 8.0);
+        this.currentlySpottedFlag = false;
+        this.forcedLockerOpenId = null;
+        this.forcedLockerOpenTimer = 0;
+
+        if (this.unseenSearchPhase === 'searching') {
+          this.unseenSearchTimer += dt;
+          this.unseenSearchCueTimer -= dt;
+          if (this.unseenSearchCueTimer <= 0) {
+            this.unseenSearchCueTimer = 10.5 + Math.random() * 5.0;
+            if (distToPlayerNow <= 12.0) {
+              ctx.onDoorCheckCue(this.position);
+              ctx.onHumPulse?.(this.position, 0.85);
+            }
+          }
+
+          if (this.unseenSearchTimer >= SurgeonDirector.UNSEEN_SEARCH_DURATION) {
+            // Stage vanish point right in front of the player's hiding spot!
+            if (ctx.activeLocker) {
+              this.unseenVanishSpot = { ...ctx.activeLocker.standPos };
+              this.unseenVanishLook = { ...ctx.activeLocker.lookPos };
+            } else {
+              const lx = ctx.playerLookDir?.x ?? 0;
+              const lz = ctx.playerLookDir?.z ?? -1;
+              const lLen = Math.hypot(lx, lz) || 1;
+              const fx = lx / lLen;
+              const fz = lz / lLen;
+              let vx = playerPos.x + fx * 2.15;
+              let vz = playerPos.z + fz * 2.15;
+              if (
+                isEnemyPosBlocked(vx, vz, zone.colliders, zone.swingingDoors).blocked ||
+                !hasEnemyLineOfSight(vx, vz, playerPos.x, playerPos.z, zone.colliders, zone.swingingDoors)
+              ) {
+                for (const d of [1.85, 2.55, 1.5, 3.0]) {
+                  const tx = playerPos.x + fx * d;
+                  const tz = playerPos.z + fz * d;
+                  if (!isEnemyPosBlocked(tx, tz, zone.colliders, zone.swingingDoors).blocked) {
+                    vx = tx;
+                    vz = tz;
+                    break;
+                  }
+                }
+              }
+              this.unseenVanishSpot = { x: vx, z: vz };
+              this.unseenVanishLook = { x: playerPos.x, z: playerPos.z };
+            }
+            const vRoute =
               this.navGrid.findPath(
                 this.position.x,
                 this.position.z,
-                this.loungeResolveSpot.x,
-                this.loungeResolveSpot.z,
+                this.unseenVanishSpot.x,
+                this.unseenVanishSpot.z,
                 zone.swingingDoors,
                 zone.colliders,
                 false
@@ -2766,18 +2972,129 @@ export class SurgeonDirector {
               this.navGrid.findPath(
                 this.position.x,
                 this.position.z,
-                this.loungeResolveSpot.x,
-                this.loungeResolveSpot.z,
+                this.unseenVanishSpot.x,
+                this.unseenVanishSpot.z,
                 zone.swingingDoors,
                 zone.colliders,
                 true
               );
-            if (route && route.length > 0) {
-              this.waypoints = route;
+            this.waypoints = vRoute && vRoute.length > 0 ? vRoute : [{ ...this.unseenVanishSpot }];
+            this.waypointIdx = 0;
+            this.unseenSearchApproachTimer = 7.0;
+            this.unseenSearchPhase = 'approach_vanish';
+            this.setPose('walk', 0.24);
+            this.syncModelAndAnimation(dt, 0, distToPlayerNow);
+            return;
+          }
+
+          if (this.unseenSearchPause > 0) {
+            this.unseenSearchPause -= dt;
+            const scanYaw = Math.sin(elapsed * 1.15) * 0.7;
+            this.yaw += scanYaw * dt * 0.9;
+            this.setPose('idle', 0.24);
+            this.syncModelAndAnimation(dt, 0, distToPlayerNow);
+            return;
+          }
+
+          if (this.waypoints.length === 0 || this.waypointIdx >= this.waypoints.length) {
+            // Pick a nearby patrol point around the hiding spot to pace & look around
+            const nearPts = this.navGrid.patrolPoints.filter((p) => {
+              const dPlayer = Math.hypot(p.x - playerPos.x, p.z - playerPos.z);
+              return dPlayer >= 1.8 && dPlayer <= 10.5;
+            });
+            const pool = nearPts.length > 0 ? nearPts : this.navGrid.patrolPoints;
+            const pick = pool[Math.floor(Math.random() * pool.length)];
+            if (pick) {
+              const route =
+                this.navGrid.findPath(
+                  this.position.x,
+                  this.position.z,
+                  pick.x,
+                  pick.z,
+                  zone.swingingDoors,
+                  zone.colliders,
+                  false
+                ) ??
+                this.navGrid.findPath(
+                  this.position.x,
+                  this.position.z,
+                  pick.x,
+                  pick.z,
+                  zone.swingingDoors,
+                  zone.colliders,
+                  true
+                );
+              this.waypoints = route && route.length > 0 ? route : [pick];
               this.waypointIdx = 0;
             }
           }
 
+          let movedSpeed = 0;
+          if (this.waypointIdx < this.waypoints.length) {
+            const wp = this.waypoints[this.waypointIdx];
+            const wx = wp.x - this.position.x;
+            const wz = wp.z - this.position.z;
+            const distWp = Math.hypot(wx, wz);
+            if (distWp < 0.36) {
+              this.waypointIdx += 1;
+              if (this.waypointIdx >= this.waypoints.length) {
+                this.unseenSearchPause = 2.0 + Math.random() * 1.6;
+              }
+            } else {
+              const dirX = wx / distWp;
+              const dirZ = wz / distWp;
+              this.faceDirection(dirX, dirZ, dt, 7.5);
+              const step = Math.min(distWp, 1.48 * dt);
+              const nx = this.position.x + dirX * step;
+              const nz = this.position.z + dirZ * step;
+              const blk = isEnemyPosBlocked(nx, nz, zone.colliders, zone.swingingDoors);
+              if (!blk.blocked) {
+                this.position.x = nx;
+                this.position.z = nz;
+                movedSpeed = step / Math.max(0.0001, dt);
+              } else if (blk.door && !blk.door.isOpen && !blk.door.locked && !blk.door.permanentlyLocked) {
+                ctx.onOpenDoor(blk.door, this.position);
+              } else {
+                this.waypoints = [];
+                this.unseenSearchPause = 1.4;
+              }
+            }
+          }
+          if (movedSpeed > 0.2) {
+            this.setPose('walk', 0.24);
+            this.stepDistAccum += movedSpeed * dt;
+            if (this.stepDistAccum >= 1.05) {
+              this.stepDistAccum = 0;
+              ctx.onFootstep(this.position, 0.5);
+            }
+          } else {
+            this.setPose('idle', 0.24);
+          }
+          this.syncModelAndAnimation(dt, movedSpeed, distToPlayerNow);
+          return;
+        }
+
+        if (this.unseenSearchPhase === 'approach_vanish') {
+          this.unseenSearchApproachTimer -= dt;
+          const distTarget = Math.hypot(
+            this.unseenVanishSpot.x - this.position.x,
+            this.unseenVanishSpot.z - this.position.z
+          );
+          if (distTarget <= 0.68 || this.unseenSearchApproachTimer <= 0) {
+            // Ensure visible directly in front of player before floating & fading
+            if (this.unseenSearchApproachTimer <= 0 && distTarget > 2.2) {
+              if (!isEnemyPosBlocked(this.unseenVanishSpot.x, this.unseenVanishSpot.z, zone.colliders, zone.swingingDoors).blocked) {
+                this.position.set(this.unseenVanishSpot.x, 0, this.unseenVanishSpot.z);
+              }
+            }
+            this.waypoints = [];
+            this.unseenSearchPhase = 'pause_vanish';
+            this.unseenSearchPause = 1.15;
+            this.setPose('idle', 0.22);
+            ctx.onHumPulse?.(this.position, 0.95);
+            this.syncModelAndAnimation(dt, 0, distToPlayerNow);
+            return;
+          }
           let movedSpeed = 0;
           if (this.waypointIdx < this.waypoints.length) {
             const wp = this.waypoints[this.waypointIdx];
@@ -2789,8 +3106,8 @@ export class SurgeonDirector {
             } else {
               const dirX = wx / distWp;
               const dirZ = wz / distWp;
-              this.faceDirection(dirX, dirZ, dt, 9.0);
-              const step = Math.min(distWp, 1.95 * dt);
+              this.faceDirection(dirX, dirZ, dt, 8.5);
+              const step = Math.min(distWp, 1.8 * dt);
               const nx = this.position.x + dirX * step;
               const nz = this.position.z + dirZ * step;
               const blk = isEnemyPosBlocked(nx, nz, zone.colliders, zone.swingingDoors);
@@ -2808,98 +3125,34 @@ export class SurgeonDirector {
             this.stepDistAccum += movedSpeed * dt;
             if (this.stepDistAccum >= 0.96) {
               this.stepDistAccum = 0;
-              ctx.onFootstep(this.position, 0.62);
+              ctx.onFootstep(this.position, 0.56);
             }
-          } else {
-            this.setPose('idle', 0.22);
           }
           this.syncModelAndAnimation(dt, movedSpeed, distToPlayerNow);
           return;
-        } else if (this.loungeResolvePhase === 'pause') {
-          this.currentlySpottedFlag = false;
-          this.loungeResolveTimer -= dt;
-          this.facePoint(this.loungeResolveLook.x, this.loungeResolveLook.z, dt, 7.5);
+        }
+
+        if (this.unseenSearchPhase === 'pause_vanish') {
+          this.unseenSearchPause -= dt;
+          this.facePoint(this.unseenVanishLook.x, this.unseenVanishLook.z, dt, 8.5);
           this.setPose('idle', 0.22);
           this.syncModelAndAnimation(dt, 0, distToPlayerNow);
-          if (this.loungeResolveTimer <= 0) {
-            const awayX = this.position.x - this.loungeResolveLook.x;
-            const awayZ = this.position.z - this.loungeResolveLook.z;
-            const awayLen = Math.hypot(awayX, awayZ) || 1;
-            let bestTarget = {
-              x: this.position.x + (awayX / awayLen) * 2.4,
-              z: this.position.z + (awayZ / awayLen) * 2.4,
-            };
-            let bestScore = -Infinity;
-            for (const pt of this.navGrid.patrolPoints) {
-              const dSelf = Math.hypot(pt.x - this.position.x, pt.z - this.position.z);
-              if (dSelf < 2.0 || dSelf > 7.5) continue;
-              const dSpot = Math.hypot(pt.x - this.loungeResolveLook.x, pt.z - this.loungeResolveLook.z);
-              const score = dSpot - Math.abs(dSelf - 2.6) * 1.4;
-              if (score > bestScore) {
-                bestScore = score;
-                bestTarget = pt;
-              }
-            }
-            this.loungeResolveAwayTarget = bestTarget;
-            const awayRoute = this.navGrid.findPath(
-              this.position.x,
-              this.position.z,
-              bestTarget.x,
-              bestTarget.z,
-              zone.swingingDoors,
-              zone.colliders,
-              false
-            );
-            this.waypoints = awayRoute && awayRoute.length > 0 ? awayRoute : [bestTarget];
-            this.waypointIdx = 0;
-            this.loungeResolveWalked = 0;
-            this.loungeResolveTimer = 2.0;
-            this.loungeResolvePhase = 'turn_walk_away';
-            this.setPose('walk', 0.25);
-          }
-          return;
-        } else if (this.loungeResolvePhase === 'turn_walk_away') {
-          this.currentlySpottedFlag = false;
-          this.loungeResolveTimer -= dt;
-          let movedSpeed = 0;
-          if (this.waypointIdx < this.waypoints.length) {
-            const wp = this.waypoints[this.waypointIdx];
-            const wx = wp.x - this.position.x;
-            const wz = wp.z - this.position.z;
-            const distWp = Math.hypot(wx, wz);
-            if (distWp < 0.3) {
-              this.waypointIdx += 1;
-            } else {
-              const dirX = wx / distWp;
-              const dirZ = wz / distWp;
-              this.faceDirection(dirX, dirZ, dt, 8.5);
-              const step = Math.min(distWp, 1.55 * dt);
-              const nx = this.position.x + dirX * step;
-              const nz = this.position.z + dirZ * step;
-              if (!isEnemyPosBlocked(nx, nz, zone.colliders, zone.swingingDoors).blocked) {
-                this.position.x = nx;
-                this.position.z = nz;
-                this.loungeResolveWalked += step;
-                movedSpeed = step / Math.max(0.0001, dt);
-              }
-            }
-          } else {
-            this.facePoint(this.loungeResolveAwayTarget.x, this.loungeResolveAwayTarget.z, dt, 8.0);
-          }
-          if (movedSpeed > 0.2) {
-            this.setPose('walk', 0.22);
-            this.stepDistAccum += movedSpeed * dt;
-            if (this.stepDistAccum >= 0.85) {
-              this.stepDistAccum = 0;
-              ctx.onFootstep(this.position, 0.52);
-            }
-          }
-          this.syncModelAndAnimation(dt, movedSpeed, distToPlayerNow);
-          if (this.loungeResolveWalked >= 2.2 || this.loungeResolveTimer <= 0) {
-            this.loungeResolvePhase = 'none';
+          if (this.unseenSearchPause <= 0) {
+            this.unseenSearchPhase = 'none';
+            this.unseenSearchTimer = 0;
             this.beginVanishing(ctx, true);
           }
           return;
+        }
+      } else if (this.unseenSearchPhase !== 'none') {
+        // Player left cover, toggled Flashlight ON, or got compromised -> break unseen search!
+        this.unseenSearchPhase = 'none';
+        this.unseenSearchTimer = 0;
+        if (hasPersonalLightNow || ctx.hideCompromised) {
+          this.state = 'chase';
+          this.sightMemoryTimer = 6.0;
+          this.targetPos.set(playerPos.x, playerPos.z);
+          this.pathTimer = 0;
         }
       }
     }
@@ -2915,7 +3168,8 @@ export class SurgeonDirector {
     if (
       this.phaseTimer <= 0 &&
       this.state !== 'attack_cooldown' &&
-      this.state !== 'inspect_locker'
+      this.state !== 'inspect_locker' &&
+      this.unseenSearchPhase === 'none'
     ) {
       this.beginVanishing(ctx);
       return;
@@ -3780,7 +4034,10 @@ export class SurgeonDirector {
       const ceilingHeightY = this.currentCeilingHeightY;
       pivot.position.set(0, THREE.MathUtils.lerp(0, ceilingHeightY, smoothCeiling), 0);
       pivot.rotation.set(0, 0, THREE.MathUtils.lerp(0, Math.PI, smoothCeiling));
-      this.asset.ghostLight.position.set(0, THREE.MathUtils.lerp(1.35, 0.55, smoothCeiling), 0.04);
+      const lightY = this.floorCrawlHunt
+        ? 0.42
+        : THREE.MathUtils.lerp(1.35, 0.55, smoothCeiling);
+      this.asset.ghostLight.position.set(0, lightY, 0.04);
     }
 
     const glitch = this.getInspectGlitchIntensity();

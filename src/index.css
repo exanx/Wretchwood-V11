@@ -17,8 +17,8 @@
     padding: 0;
     overflow: hidden;
     overscroll-behavior: none;
-    background-color: #090b0e;
-    color: #e8e6e1;
+    background-color: #060807;
+    color: #e6efe7;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     user-select: none;
@@ -42,18 +42,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle anodized slate scrollbar for clinical archives */
+/* Subtle forest-obsidian scrollbar for clinical archives */
 .vhs-scroll::-webkit-scrollbar {
   width: 6px;
 }
 .vhs-scroll::-webkit-scrollbar-track {
-  background: #090b0e;
+  background: #060807;
 }
 .vhs-scroll::-webkit-scrollbar-thumb {
-  background: #2c3540;
+  background: #242d26;
 }
 .vhs-scroll::-webkit-scrollbar-thumb:hover {
-  background: #f59e0b;
+  background: #52c844;
 }
 
 @keyframes slowFadeInOut {

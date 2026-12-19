@@ -24,6 +24,7 @@ interface CamcorderHUDProps {
   onSetSurgeonChase: (chase: boolean) => void;
   onJumpDownSurgeon: () => void;
   onBanishSurgeon: () => void;
+  onBringToElizabeth: () => void;
   onReplayLoadingScreens: () => void;
   onToggleFullscreen: () => void;
   onOpenDiary: () => void;
@@ -46,7 +47,7 @@ function formatTapeCounter(totalSeconds: number): string {
 function getZoneShortLabel(zone: HudSnapshot['zone']): string {
   switch (zone) {
     case 'forensic_wing':
-      return 'FORENSICS';
+      return 'FORENSIC & LOUNGE';
     case 'inpatient_wing':
       return 'INPATIENT';
     case 'ward_01':
@@ -90,6 +91,7 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
   onSetSurgeonChase,
   onJumpDownSurgeon,
   onBanishSurgeon,
+  onBringToElizabeth,
   onReplayLoadingScreens,
   onToggleFullscreen,
   onOpenDiary,
@@ -127,7 +129,7 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
               : 'opacity-0';
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex h-[100dvh] w-[100dvw] flex-col justify-between overflow-hidden px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:p-4 md:p-6 text-[#E8E6E1]">
+    <div className="pointer-events-none fixed inset-0 z-20 flex h-[100dvh] w-[100dvw] flex-col justify-between overflow-hidden px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:p-4 md:p-6 text-[#E6EFE7]">
       <div
         aria-hidden="true"
         className={`pointer-events-none fixed inset-0 transition-opacity duration-200 ${vignetteOpacityClass} bg-[radial-gradient(circle_at_center,transparent_36%,rgba(128,8,8,0.48)_72%,rgba(175,12,12,0.92)_100%)]`}
@@ -144,17 +146,17 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
           className={`pointer-events-none fixed inset-0 transition-opacity duration-200 ${
             hud.surgeonProximity >= 0.6
               ? 'border-[6px] border-[#DC2626]/45 opacity-90'
-              : 'border-[3px] border-[#F59E0B]/25 opacity-60'
+              : 'border-[3px] border-[#52c844]/30 opacity-65'
           }`}
         />
       )}
 
       {!rawVisuals && (
         <div className="pointer-events-none fixed inset-2 sm:inset-4 md:inset-6">
-          <div className="absolute left-0 top-0 h-4 w-4 sm:h-6 sm:w-6 border-l-2 border-t-2 border-[#E8E6E1]/40" />
-          <div className="absolute right-0 top-0 h-4 w-4 sm:h-6 sm:w-6 border-r-2 border-t-2 border-[#E8E6E1]/40" />
-          <div className="absolute bottom-0 left-0 h-4 w-4 sm:h-6 sm:w-6 border-b-2 border-l-2 border-[#E8E6E1]/40" />
-          <div className="absolute bottom-0 right-0 h-4 w-4 sm:h-6 sm:w-6 border-b-2 border-r-2 border-[#E8E6E1]/40" />
+          <div className="absolute left-0 top-0 h-4 w-4 sm:h-6 sm:w-6 border-l-2 border-t-2 border-[#52c844]/45" />
+          <div className="absolute right-0 top-0 h-4 w-4 sm:h-6 sm:w-6 border-r-2 border-t-2 border-[#52c844]/45" />
+          <div className="absolute bottom-0 left-0 h-4 w-4 sm:h-6 sm:w-6 border-b-2 border-l-2 border-[#52c844]/45" />
+          <div className="absolute bottom-0 right-0 h-4 w-4 sm:h-6 sm:w-6 border-b-2 border-r-2 border-[#52c844]/45" />
         </div>
       )}
 
@@ -162,7 +164,7 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
         {!rawVisuals ? (
           <header className="flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1 space-y-0.5">
-              <div className="flex items-center gap-2 font-mono-osd text-xs sm:text-sm tracking-wider text-[#E8E6E1]">
+              <div className="flex items-center gap-2 font-mono-osd text-xs sm:text-sm tracking-wider text-[#E6EFE7]">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-white whitespace-nowrap shrink-0">
                   <span
                     className="inline-block h-2 w-2 bg-[#E53935] shadow-[0_0_8px_rgba(229,57,53,0.85)]"
@@ -170,29 +172,29 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
                   />
                   REC
                 </span>
-                <span className="text-[#4B5563]" aria-hidden="true">·</span>
-                <span className="tabular-nums text-[#E8E6E1]">
+                <span className="text-[#4B5E4E]" aria-hidden="true">·</span>
+                <span className="tabular-nums text-[#E6EFE7]">
                   {formatTapeCounter(hud.elapsedTapeSeconds)}
                 </span>
-                <span className="text-[#4B5563]" aria-hidden="true">·</span>
-                <span className="text-[11px] sm:text-xs text-[#F59E0B] tabular-nums whitespace-nowrap">
+                <span className="text-[#4B5E4E]" aria-hidden="true">·</span>
+                <span className="text-[11px] sm:text-xs text-[#52c844] tabular-nums whitespace-nowrap">
                   {hud.zoomLevel > 1.05 ? `${hud.zoomLevel.toFixed(1)}X` : '1.0X'}
                 </span>
-                <span className="text-[#4B5563]" aria-hidden="true">·</span>
+                <span className="text-[#4B5E4E]" aria-hidden="true">·</span>
                 <span
                   className={`text-[11px] sm:text-xs tabular-nums whitespace-nowrap ${
                     hud.noiseDb >= 65
                       ? 'font-semibold text-[#EF4444]'
                       : hud.noiseDb >= 50
-                        ? 'text-[#F59E0B]'
-                        : 'text-[#D1D5DB]'
+                        ? 'text-[#B8F2B0]'
+                        : 'text-[#C4D3C6]'
                   }`}
                 >
                   {hud.noiseDb} dB
                 </span>
                 {hud.playerHits > 0 && (
                   <>
-                    <span className="text-[#4B5563]" aria-hidden="true">·</span>
+                    <span className="text-[#4B5E4E]" aria-hidden="true">·</span>
                     <span className="text-[11px] sm:text-xs font-semibold text-[#EF4444] whitespace-nowrap">
                       WOUNDED {hud.playerHits}/{hud.maxPlayerHits}
                     </span>
@@ -200,39 +202,39 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
                 )}
                 {hud.isHiddenInLocker && (
                   <>
-                    <span className="text-[#4B5563]" aria-hidden="true">·</span>
-                    <span className="text-[11px] sm:text-xs font-semibold text-[#10B981] whitespace-nowrap">
+                    <span className="text-[#4B5E4E]" aria-hidden="true">·</span>
+                    <span className="text-[11px] sm:text-xs font-semibold text-[#52c844] whitespace-nowrap">
                       HIDDEN
                     </span>
                   </>
                 )}
                 {!hud.isHiddenInLocker && hud.isCrouching && (
                   <>
-                    <span className="text-[#4B5563]" aria-hidden="true">·</span>
-                    <span className="text-[11px] sm:text-xs font-semibold text-[#F59E0B] whitespace-nowrap">
+                    <span className="text-[#4B5E4E]" aria-hidden="true">·</span>
+                    <span className="text-[11px] sm:text-xs font-semibold text-[#9be890] whitespace-nowrap">
                       CROUCH
                     </span>
                   </>
                 )}
                 {hud.crucifixBanishedTimer > 0 && (
                   <>
-                    <span className="text-[#4B5563]" aria-hidden="true">·</span>
-                    <span className="text-[11px] sm:text-xs font-semibold text-[#10B981] tabular-nums whitespace-nowrap">
+                    <span className="text-[#4B5E4E]" aria-hidden="true">·</span>
+                    <span className="text-[11px] sm:text-xs font-semibold text-[#52c844] tabular-nums whitespace-nowrap">
                       WARDED {hud.crucifixBanishedTimer}s
                     </span>
                   </>
                 )}
                 {hud.directorsPass && (
                   <>
-                    <span className="hidden sm:inline text-[#4B5563]" aria-hidden="true">·</span>
-                    <span className="hidden sm:inline text-[11px] text-[#F59E0B]">PASS</span>
+                    <span className="hidden sm:inline text-[#4B5E4E]" aria-hidden="true">·</span>
+                    <span className="hidden sm:inline text-[11px] text-[#52c844]">PASS</span>
                   </>
                 )}
               </div>
 
-              <div className="truncate font-mono-osd text-[11px] text-[#D1D5DB]">
-                <span className="text-[#F59E0B]">{getZoneShortLabel(hud.zone)}</span>
-                <span className="mx-1 text-[#4B5563]" aria-hidden="true">·</span>
+              <div className="truncate font-mono-osd text-[11px] text-[#C4D3C6]">
+                <span className="text-[#52c844]">{getZoneShortLabel(hud.zone)}</span>
+                <span className="mx-1 text-[#4B5E4E]" aria-hidden="true">·</span>
                 <span>{hud.areaLabel}</span>
               </div>
             </div>
@@ -242,13 +244,13 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
               onTouchStart={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
             >
-              <div className="hidden md:flex items-center gap-2.5 pr-2 font-mono-osd text-[11px] text-[#9CA3AF]">
-                <span className={hud.flashlightOn ? 'text-[#F59E0B]' : ''}>
+              <div className="hidden md:flex items-center gap-2.5 pr-2 font-mono-osd text-[11px] text-[#8E9B90]">
+                <span className={hud.flashlightOn ? 'text-[#B8F2B0]' : ''}>
                   <Flashlight className="mr-1 inline h-3.5 w-3.5" />
                   {hud.flashlightOn ? 'LAMP' : 'OFF'}
                 </span>
                 {hud.hasHeavyTorch && (
-                  <span className={hud.heavyTorchOn ? 'text-[#F59E0B]' : ''}>
+                  <span className={hud.heavyTorchOn ? 'text-[#B8F2B0]' : ''}>
                     <Sun className="mr-1 inline h-3.5 w-3.5" />
                     TORCH
                   </span>
@@ -258,9 +260,9 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
                     className={
                       hud.crucifixHeld
                         ? hud.crucifixCooldown > 0
-                          ? 'text-[#D97706]'
-                          : 'text-[#F59E0B]'
-                        : 'text-[#9CA3AF]'
+                          ? 'text-[#7D9180]'
+                          : 'text-[#52c844]'
+                        : 'text-[#8E9B90]'
                     }
                   >
                     <svg
@@ -277,7 +279,7 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
                         : 'CROSS'}
                   </span>
                 )}
-                <span className={hud.nightVisionOn ? 'text-[#10B981]' : ''}>
+                <span className={hud.nightVisionOn ? 'text-[#52c844]' : ''}>
                   <Eye className="mr-1 inline h-3.5 w-3.5" />
                   {hud.nightVisionOn ? 'IR' : 'VIS'}
                 </span>
@@ -291,13 +293,13 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
                   aria-label="Toggle Surgeon Controls"
                   className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 border px-3 py-2 font-mono-osd text-xs transition-colors duration-150 whitespace-nowrap shrink-0 ${
                     directorPanelOpen
-                      ? 'border-[#F59E0B] bg-[#161B22] text-white'
+                      ? 'border-[#52c844] bg-[#121C14] text-[#E8FCE5]'
                       : isSurgeonActive
-                        ? 'border-[#F59E0B]/65 bg-[#090B0E]/85 text-[#F59E0B] hover:border-[#F59E0B] hover:text-white'
-                        : 'border-[#2C3540] bg-[#090B0E]/85 text-[#E8E6E1] hover:border-[#F59E0B] hover:text-white'
+                        ? 'border-[#52c844]/70 bg-[#060807]/88 text-[#B8F2B0] hover:border-[#52c844] hover:text-white'
+                        : 'border-[#242D26] bg-[#060807]/88 text-[#DDFBE0] hover:border-[#52c844] hover:text-white'
                   }`}
                 >
-                  <SlidersHorizontal className="h-4 w-4 text-[#F59E0B]" />
+                  <SlidersHorizontal className="h-4 w-4 text-[#52c844]" />
                   <span>Surgeon</span>
                 </button>
               )}
@@ -306,12 +308,12 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
                 <button
                   type="button"
                   onClick={onOpenDiary}
-                  className="relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 border border-[#2C3540] bg-[#090B0E]/85 px-3 py-2 font-mono-osd text-xs text-[#E8E6E1] hover:border-[#F59E0B] hover:text-white whitespace-nowrap shrink-0"
+                  className="relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 border border-[#242D26] bg-[#060807]/88 px-3 py-2 font-mono-osd text-xs text-[#DDFBE0] hover:border-[#52c844] hover:text-white whitespace-nowrap shrink-0"
                   aria-label="Open Notebook"
                 >
-                  <BookOpen className="h-4 w-4 text-[#F59E0B]" />
+                  <BookOpen className="h-4 w-4 text-[#52c844]" />
                   <span className="hidden sm:inline">Notebook</span>
-                  <span className="tabular-nums text-[#F59E0B]">{hud.collectedDiaryCount}</span>
+                  <span className="tabular-nums text-[#52c844]">{hud.collectedDiaryCount}</span>
                   {hud.notebookUnread && (
                     <span
                       className="inline-block h-2 w-2 rounded-full bg-[#EF4444]"
@@ -325,7 +327,7 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
                 <button
                   type="button"
                   onClick={onToggleFullscreen}
-                  className="hidden sm:inline-flex min-h-[44px] min-w-[44px] items-center justify-center border border-[#2C3540] bg-[#090B0E]/85 px-2.5 py-2 text-[#E8E6E1] hover:border-[#F59E0B] hover:text-white shrink-0"
+                  className="hidden sm:inline-flex min-h-[44px] min-w-[44px] items-center justify-center border border-[#242D26] bg-[#060807]/88 px-2.5 py-2 text-[#DDFBE0] hover:border-[#52c844] hover:text-white shrink-0"
                   aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
                 >
                   {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
@@ -336,7 +338,7 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
                 <button
                   type="button"
                   onClick={onPause}
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 border border-[#2C3540] bg-[#090B0E]/85 px-3 py-2 font-mono-osd text-xs text-[#E8E6E1] hover:border-[#F59E0B] hover:text-white whitespace-nowrap shrink-0"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 border border-[#242D26] bg-[#060807]/88 px-3 py-2 font-mono-osd text-xs text-[#DDFBE0] hover:border-[#52c844] hover:text-white whitespace-nowrap shrink-0"
                   aria-label="Pause and Menu"
                 >
                   <Pause className="h-4 w-4" />
@@ -360,27 +362,27 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
                   aria-label="Toggle Surgeon Controls"
                   className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 border px-3 py-2 font-mono-osd text-xs transition-colors duration-150 whitespace-nowrap shrink-0 ${
                     directorPanelOpen
-                      ? 'border-[#F59E0B] bg-[#161B22] text-white'
-                      : 'border-[#2C3540] bg-[#090B0E]/85 text-[#E8E6E1] hover:border-[#F59E0B] hover:text-white'
+                      ? 'border-[#52c844] bg-[#121C14] text-[#E8FCE5]'
+                      : 'border-[#242D26] bg-[#060807]/88 text-[#DDFBE0] hover:border-[#52c844] hover:text-white'
                   }`}
                 >
-                  <SlidersHorizontal className="h-4 w-4 text-[#F59E0B]" />
+                  <SlidersHorizontal className="h-4 w-4 text-[#52c844]" />
                   <span>Surgeon</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={onOpenDiary}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 border border-[#2C3540] bg-[#090B0E]/85 px-3 py-2 font-mono-osd text-xs text-[#E8E6E1] hover:border-[#F59E0B]"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 border border-[#242D26] bg-[#060807]/88 px-3 py-2 font-mono-osd text-xs text-[#DDFBE0] hover:border-[#52c844]"
                 aria-label="Open Notebook"
               >
-                <BookOpen className="h-4 w-4 text-[#F59E0B]" />
+                <BookOpen className="h-4 w-4 text-[#52c844]" />
                 <span className="tabular-nums">{hud.collectedDiaryCount}</span>
               </button>
               <button
                 type="button"
                 onClick={onPause}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 border border-[#2C3540] bg-[#090B0E]/85 px-3 py-2 font-mono-osd text-xs text-[#E8E6E1] hover:border-[#F59E0B]"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 border border-[#242D26] bg-[#060807]/88 px-3 py-2 font-mono-osd text-xs text-[#DDFBE0] hover:border-[#52c844]"
               >
                 <Pause className="h-4 w-4" />
                 <span>Menu</span>
@@ -391,7 +393,7 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
 
         {!rawVisuals && hud.cutBanner && !hud.prologueActive && (
           <div className="pointer-events-none flex justify-center px-1">
-            <div className="border border-[#232A33] bg-[#090B0E]/85 px-3 py-1 font-mono-osd text-[11px] sm:text-xs tracking-widest text-[#E8E6E1]">
+            <div className="border border-[#242D26] bg-[#060807]/88 px-3 py-1 font-mono-osd text-[11px] sm:text-xs tracking-widest text-[#DDFBE0]">
               {hud.cutBanner}
             </div>
           </div>
@@ -411,18 +413,18 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
           aria-label="Director Surgeon Controls"
           onTouchStart={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
-          className="pointer-events-auto fixed right-3 top-[max(3.6rem,calc(env(safe-area-inset-top)+3.35rem))] sm:right-4 sm:top-[4.25rem] md:right-6 md:top-[4.75rem] z-30 w-[min(calc(100vw-1.5rem),292px)] max-h-[calc(100dvh-6rem)] overflow-y-auto border border-[#2C3540] bg-[#090B0E]/95 p-4 text-[#E8E6E1] shadow-2xl space-y-3"
+          className="pointer-events-auto fixed right-3 top-[max(3.6rem,calc(env(safe-area-inset-top)+3.35rem))] sm:right-4 sm:top-[4.25rem] md:right-6 md:top-[4.75rem] z-30 w-[min(calc(100vw-1.5rem),292px)] max-h-[calc(100dvh-6rem)] overflow-y-auto border border-[#242D26] bg-[#060807]/95 p-4 text-[#E6EFE7] shadow-2xl space-y-3"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-[#232A33] pb-2.5">
-            <span className="text-xs font-semibold tracking-wide text-white whitespace-nowrap shrink-0">
+          <div className="flex items-center justify-between gap-2 border-b border-[#1E2620] pb-2.5">
+            <span className="text-xs font-semibold tracking-wide text-[#E8FCE5] whitespace-nowrap shrink-0">
               Surgeon Controls
             </span>
-            <div className="flex items-center gap-1.5 font-mono-osd text-[11px] text-[#9CA3AF] whitespace-nowrap shrink-0">
-              <span className={isSurgeonActive ? 'text-white' : ''}>{statusLabel}</span>
+            <div className="flex items-center gap-1.5 font-mono-osd text-[11px] text-[#8E9B90] whitespace-nowrap shrink-0">
+              <span className={isSurgeonActive ? 'text-[#E8FCE5]' : ''}>{statusLabel}</span>
               {surfaceLabel && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="text-[#F59E0B]">{surfaceLabel}</span>
+                  <span className="text-[#52c844]">{surfaceLabel}</span>
                 </>
               )}
             </div>
@@ -431,21 +433,21 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
           <button
             type="button"
             onClick={onSummonSurgeon}
-            className="flex min-h-[42px] w-full items-center justify-center border border-[#F59E0B]/75 bg-[#14181F] px-4 py-2 font-mono-osd text-xs font-medium text-white transition-colors duration-150 hover:border-[#F59E0B] hover:bg-[#1C222C] whitespace-nowrap shrink-0"
+            className="flex min-h-[42px] w-full items-center justify-center border border-[#52c844]/75 bg-[#101812] px-4 py-2 font-mono-osd text-xs font-medium text-[#E8FCE5] transition-colors duration-150 hover:border-[#52c844] hover:bg-[#18261B] whitespace-nowrap shrink-0"
           >
             Summon Nearby
           </button>
 
           <div className="space-y-1.5">
-            <div className="text-[11px] font-medium text-[#9CA3AF]">Movement</div>
-            <div className="grid grid-cols-2 gap-1 border border-[#232A33] bg-[#0D1015] p-1">
+            <div className="text-[11px] font-medium text-[#8E9B90]">Movement</div>
+            <div className="grid grid-cols-2 gap-1 border border-[#1E2620] bg-[#0A0D0B] p-1">
               <button
                 type="button"
                 onClick={() => onSetSurgeonMode('floor')}
                 className={`min-h-[40px] px-2 py-1.5 font-mono-osd text-[11px] transition-colors duration-150 whitespace-nowrap shrink-0 ${
                   hud.directorSurgeonMode === 'floor'
-                    ? 'bg-[#F59E0B] font-semibold text-[#090B0E]'
-                    : 'text-[#D1D5DB] hover:bg-[#161B22] hover:text-white'
+                    ? 'bg-[#52c844] font-semibold text-[#060807]'
+                    : 'text-[#C4D3C6] hover:bg-[#121814] hover:text-white'
                 }`}
               >
                 Floor Walk
@@ -455,8 +457,8 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
                 onClick={() => onSetSurgeonMode('ceiling')}
                 className={`min-h-[40px] px-2 py-1.5 font-mono-osd text-[11px] transition-colors duration-150 whitespace-nowrap shrink-0 ${
                   hud.directorSurgeonMode === 'ceiling'
-                    ? 'bg-[#F59E0B] font-semibold text-[#090B0E]'
-                    : 'text-[#D1D5DB] hover:bg-[#161B22] hover:text-white'
+                    ? 'bg-[#52c844] font-semibold text-[#060807]'
+                    : 'text-[#C4D3C6] hover:bg-[#121814] hover:text-white'
                 }`}
               >
                 Ceiling Crawl
@@ -465,15 +467,15 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <div className="text-[11px] font-medium text-[#9CA3AF]">Behavior</div>
-            <div className="grid grid-cols-2 gap-1 border border-[#232A33] bg-[#0D1015] p-1">
+            <div className="text-[11px] font-medium text-[#8E9B90]">Behavior</div>
+            <div className="grid grid-cols-2 gap-1 border border-[#1E2620] bg-[#0A0D0B] p-1">
               <button
                 type="button"
                 onClick={() => onSetSurgeonChase(false)}
                 className={`min-h-[40px] px-2 py-1.5 font-mono-osd text-[11px] transition-colors duration-150 whitespace-nowrap shrink-0 ${
                   !hud.directorSurgeonChase
-                    ? 'bg-[#E8E6E1] font-semibold text-[#090B0E]'
-                    : 'text-[#D1D5DB] hover:bg-[#161B22] hover:text-white'
+                    ? 'bg-[#B8F2B0] font-semibold text-[#060807]'
+                    : 'text-[#C4D3C6] hover:bg-[#121814] hover:text-white'
                 }`}
               >
                 Observe
@@ -484,7 +486,7 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
                 className={`min-h-[40px] px-2 py-1.5 font-mono-osd text-[11px] transition-colors duration-150 whitespace-nowrap shrink-0 ${
                   hud.directorSurgeonChase
                     ? 'bg-[#DC2626] font-semibold text-white'
-                    : 'text-[#D1D5DB] hover:bg-[#161B22] hover:text-white'
+                    : 'text-[#C4D3C6] hover:bg-[#121814] hover:text-white'
                 }`}
               >
                 Chase You
@@ -499,8 +501,8 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
               onClick={onJumpDownSurgeon}
               className={`min-h-[40px] border px-3 py-1.5 font-mono-osd text-[11px] transition-colors duration-150 whitespace-nowrap shrink-0 ${
                 canJumpDown
-                  ? 'border-[#2C3540] bg-[#14181F] text-[#E8E6E1] hover:border-[#F59E0B] hover:text-white'
-                  : 'cursor-not-allowed border-[#1F252E] bg-[#0D1015] text-[#6B7280]'
+                  ? 'border-[#242D26] bg-[#121814] text-[#DDFBE0] hover:border-[#52c844] hover:text-white'
+                  : 'cursor-not-allowed border-[#18201A] bg-[#0A0D0B] text-[#5B6B5E]'
               }`}
             >
               Jump-Down
@@ -512,14 +514,25 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
               className={`min-h-[40px] border px-3 py-1.5 font-mono-osd text-[11px] transition-colors duration-150 whitespace-nowrap shrink-0 ${
                 canBanish
                   ? 'border-[#7F1D1D] bg-[#1A0D0E] text-[#FCA5A5] hover:border-[#DC2626] hover:text-white'
-                  : 'cursor-not-allowed border-[#1F252E] bg-[#0D1015] text-[#6B7280]'
+                  : 'cursor-not-allowed border-[#18201A] bg-[#0A0D0B] text-[#5B6B5E]'
               }`}
             >
               Banish
             </button>
           </div>
 
-          <div className="border-t border-[#232A33] pt-2.5">
+          <div className="space-y-1.5 border-t border-[#1E2620] pt-2.5">
+            <div className="text-[11px] font-medium text-[#8E9B90]">Elizabeth</div>
+            <button
+              type="button"
+              onClick={onBringToElizabeth}
+              className="flex min-h-[40px] w-full items-center justify-center border border-[#242D26] bg-[#121814] px-3 py-1.5 font-mono-osd text-[11px] text-[#DDFBE0] transition-colors duration-150 hover:border-[#52c844] hover:text-white whitespace-nowrap shrink-0"
+            >
+              Go to Elizabeth (Ward 01)
+            </button>
+          </div>
+
+          <div className="border-t border-[#1E2620] pt-2.5">
             <button
               type="button"
               onClick={onReplayLoadingScreens}
@@ -531,7 +544,7 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
           </div>
 
           {!showTouchControls && (
-            <div className="border-t border-[#232A33] pt-2 font-mono-osd text-[11px] text-[#9CA3AF]">
+            <div className="border-t border-[#1E2620] pt-2 font-mono-osd text-[11px] text-[#8E9B90]">
               Tap Surgeon button to close
             </div>
           )}
@@ -540,28 +553,28 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
 
       <div className="pointer-events-none fixed inset-0 flex flex-col items-center justify-center px-5">
         {hud.prologueActive ? (
-          <div className="max-w-lg border border-[#2C3540] bg-[#090B0E]/92 px-5 py-5 text-center space-y-3">
-            <p className="font-mono-osd text-xs sm:text-sm tracking-wide text-[#E8E6E1]">
+          <div className="max-w-lg border border-[#242D26] bg-[#060807]/94 px-5 py-5 text-center space-y-3">
+            <p className="font-mono-osd text-xs sm:text-sm tracking-wide text-[#E6EFE7]">
               {hud.prologueCaption}
             </p>
             <button
               type="button"
               onClick={onSkipPrologue}
               onTouchStart={(e) => e.stopPropagation()}
-              className="pointer-events-auto min-h-[44px] border border-[#2C3540] bg-[#14181F] px-4 py-2 font-mono-osd text-xs text-[#E8E6E1] hover:border-[#F59E0B] hover:text-white"
+              className="pointer-events-auto min-h-[44px] border border-[#242D26] bg-[#121814] px-4 py-2 font-mono-osd text-xs text-[#DDFBE0] hover:border-[#52c844] hover:text-white"
             >
               Tap to Skip Intro
             </button>
           </div>
         ) : hud.chapterCard ? (
-          <div className="max-w-md border-y border-[#F59E0B]/55 bg-[#090B0E]/90 px-8 py-5 text-center space-y-1.5">
-            <div className="font-mono-osd text-xs tracking-[0.25em] text-[#F59E0B] uppercase">
+          <div className="max-w-md border-y border-[#52c844]/60 bg-[#060807]/92 px-8 py-5 text-center space-y-1.5">
+            <div className="font-mono-osd text-xs tracking-[0.25em] text-[#52c844] uppercase">
               {hud.chapterCard.number}
             </div>
-            <div className="font-display text-2xl sm:text-3xl font-semibold text-white">
+            <div className="font-display text-2xl sm:text-3xl font-semibold text-[#E8FCE5]">
               {hud.chapterCard.title}
             </div>
-            <div className="font-mono-osd text-xs text-[#D1D5DB]">
+            <div className="font-mono-osd text-xs text-[#C4D3C6]">
               {hud.chapterCard.subtitle}
             </div>
           </div>
@@ -569,30 +582,34 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
           <>
             <div
               className={`h-1.5 w-1.5 transition-transform duration-150 ${
-                hud.targetPrompt ? 'scale-150 bg-[#F59E0B]' : 'bg-[#E8E6E1]/65'
+                hud.targetPrompt ? 'scale-150 bg-[#52c844]' : 'bg-[#E6EFE7]/65'
               }`}
             />
             {hud.targetPrompt && (
-              <div className="mt-5 border border-[#2C3540] bg-[#090B0E]/90 px-3.5 py-2 text-center">
-                <div className="font-mono-osd text-xs font-medium text-white">
+              <div className="mt-5 border border-[#242D26] bg-[#060807]/92 px-3.5 py-2 text-center">
+                <div className="font-mono-osd text-xs font-medium text-[#E8FCE5]">
                   {hud.targetPrompt}
                 </div>
                 {hud.targetSubPrompt && (
-                  <div className="mt-0.5 text-[11px] text-[#D1D5DB]">{hud.targetSubPrompt}</div>
+                  <div className="mt-0.5 text-[11px] text-[#C4D3C6]">{hud.targetSubPrompt}</div>
                 )}
               </div>
             )}
-            {!directorPanelOpen && !showTouchControls && !hud.pointerLocked && !hud.isPaused && (
-              <div className="pointer-events-auto mt-14 flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={onLockPointer}
-                  className="min-h-[40px] border border-[#2C3540] bg-[#090B0E]/88 px-3.5 py-1.5 font-mono-osd text-[11px] text-[#E8E6E1] hover:border-[#F59E0B] hover:text-white"
-                >
-                  Tap Viewport to Resume Look
-                </button>
-              </div>
-            )}
+            {!directorPanelOpen &&
+              !showTouchControls &&
+              !hud.pointerLocked &&
+              !hud.isPaused &&
+              !(hud.onboardingTip && hud.onboardingTip.isMajor) && (
+                <div className="pointer-events-auto mt-14 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onLockPointer}
+                    className="min-h-[40px] border border-[#242D26] bg-[#060807]/90 px-3.5 py-1.5 font-mono-osd text-[11px] text-[#DDFBE0] hover:border-[#52c844] hover:text-white"
+                  >
+                    Tap Viewport to Resume Look
+                  </button>
+                </div>
+              )}
           </>
         )}
       </div>
@@ -602,37 +619,40 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
           showTouchControls ? 'pb-44 sm:pb-40' : 'pb-1'
         }`}
       >
-        {hud.onboardingTip && !hud.prologueActive && !hud.chapterCard && (
-          <div className="pointer-events-auto flex w-full max-w-xl flex-wrap items-center justify-between gap-2.5 border border-[#2C3540] bg-[#090B0E]/92 px-3.5 py-2 text-xs">
-            <div className="min-w-0 flex-1 space-y-0.5">
-              <div className="flex items-center gap-2 font-mono-osd text-[11px] text-[#D1D5DB]">
-                <span className="font-semibold text-[#F59E0B]">{hud.onboardingTip.stepLabel}</span>
-                <span aria-hidden="true">·</span>
-                <span className="text-white">{hud.onboardingTip.title}</span>
+        {hud.onboardingTip &&
+          !hud.onboardingTip.isMajor &&
+          !hud.prologueActive &&
+          !hud.chapterCard && (
+            <div className="pointer-events-auto flex w-full max-w-xl flex-wrap items-center justify-between gap-2.5 border border-[#242D26] bg-[#060807]/94 px-3.5 py-2 text-xs">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-2 font-mono-osd text-[11px] text-[#C4D3C6]">
+                  <span className="font-semibold text-[#52c844]">{hud.onboardingTip.stepLabel}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-[#E8FCE5]">{hud.onboardingTip.title}</span>
+                </div>
+                <p className="text-xs leading-snug text-[#C4D3C6]">{hud.onboardingTip.detail}</p>
               </div>
-              <p className="text-xs leading-snug text-[#D1D5DB]">{hud.onboardingTip.detail}</p>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={onNextOnboardingTip}
+                  className="min-h-[40px] border border-[#52c844]/75 bg-[#101812] px-3 py-1.5 font-mono-osd text-[11px] text-[#E8FCE5] hover:border-[#52c844] whitespace-nowrap shrink-0"
+                >
+                  {hud.onboardingTip.stepLabel.startsWith('GUIDE 3') ? 'Done' : 'Next'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onDismissOnboardingTip}
+                  className="min-h-[40px] border border-[#1E2620] px-3 py-1.5 font-mono-osd text-[11px] text-[#8E9B90] hover:text-white whitespace-nowrap shrink-0"
+                >
+                  Skip
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={onNextOnboardingTip}
-                className="min-h-[40px] border border-[#F59E0B]/70 bg-[#14181F] px-3 py-1.5 font-mono-osd text-[11px] text-white hover:border-[#F59E0B] whitespace-nowrap shrink-0"
-              >
-                {hud.onboardingTip.stepLabel.startsWith('GUIDE 3') ? 'Done' : 'Next'}
-              </button>
-              <button
-                type="button"
-                onClick={onDismissOnboardingTip}
-                className="min-h-[40px] border border-[#232A33] px-3 py-1.5 font-mono-osd text-[11px] text-[#9CA3AF] hover:text-white whitespace-nowrap shrink-0"
-              >
-                Skip
-              </button>
-            </div>
-          </div>
-        )}
+          )}
 
-        {hud.whisperText && (
-          <div className="max-w-md border border-[#2C3540] bg-[#090B0E]/90 px-4 py-2 text-center text-xs text-[#E8E6E1]">
+        {hud.whisperText && !(hud.onboardingTip && hud.onboardingTip.isMajor) && (
+          <div className="max-w-md border border-[#242D26] bg-[#060807]/92 px-4 py-2 text-center text-xs text-[#E6EFE7]">
             {hud.whisperText}
           </div>
         )}
@@ -640,12 +660,51 @@ const CamcorderHUDComponent: React.FC<CamcorderHUDProps> = ({
 
       {!rawVisuals && !hud.prologueActive && !hud.chapterCard && hud.objectiveWhisper && (
         <div
-          className={`pointer-events-none fixed left-3 sm:left-4 md:left-6 z-20 max-w-[min(calc(100vw-1.5rem),24rem)] border-l-2 border-[#F59E0B]/75 bg-[#090B0E]/80 px-2.5 py-1.5 font-mono-osd text-[11px] leading-snug text-[#D1D5DB] ${
+          className={`pointer-events-none fixed left-3 sm:left-4 md:left-6 z-20 max-w-[min(calc(100vw-1.5rem),24rem)] border-l-2 border-[#52c844]/80 bg-[#060807]/85 px-2.5 py-1.5 font-mono-osd text-[11px] leading-snug text-[#C4D3C6] ${
             showTouchControls ? 'bottom-44 sm:bottom-40' : 'bottom-3 sm:bottom-4 md:bottom-6'
           }`}
         >
-          <div className="text-[10px] tracking-[0.16em] text-[#F59E0B] uppercase">Task</div>
-          <div className="text-[#E8E6E1]">{hud.objectiveWhisper}</div>
+          <div className="text-[10px] tracking-[0.16em] text-[#52c844] uppercase">Task</div>
+          <div className="text-[#E6EFE7]">{hud.objectiveWhisper}</div>
+        </div>
+      )}
+
+      {hud.onboardingTip && hud.onboardingTip.isMajor && !hud.prologueActive && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="major-tip-title"
+          onTouchStart={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          className="pointer-events-auto fixed inset-0 z-40 flex h-[100dvh] w-[100dvw] items-center justify-center bg-[#040705]/86 backdrop-blur-sm p-4 sm:p-8"
+        >
+          <div className="w-full max-w-xl border border-[#52c844]/75 bg-[#0A0F0B] p-6 sm:p-9 shadow-[0_0_60px_rgba(82,200,68,0.18)] space-y-5 text-center">
+            <div className="space-y-2 border-b border-[#1E2620] pb-4">
+              <div className="font-mono-osd text-xs tracking-[0.26em] text-[#52c844] uppercase">
+                {hud.onboardingTip.stepLabel}
+              </div>
+              <h2
+                id="major-tip-title"
+                className="font-display text-3xl sm:text-4xl font-semibold text-[#E8FCE5]"
+              >
+                {hud.onboardingTip.title}
+              </h2>
+            </div>
+
+            <p className="text-base sm:text-lg leading-relaxed text-[#DDFBE0]">
+              {hud.onboardingTip.detail}
+            </p>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={onDismissOnboardingTip}
+                className="inline-flex min-h-[50px] min-w-[200px] items-center justify-center border border-[#52c844] bg-[#52c844] px-8 py-3 font-mono-osd text-xs sm:text-sm font-semibold tracking-wider text-[#060807] uppercase transition-colors hover:bg-[#9be890]"
+              >
+                Got It — Continue
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

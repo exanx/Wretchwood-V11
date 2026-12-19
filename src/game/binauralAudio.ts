@@ -82,6 +82,21 @@ export type UiSoundKind =
   | 'generator_crank'
   | 'generator_roar';
 
+export type VoiceId = 'blake_entry2' | 'elizabeth_ward1';
+
+const VOICE_URLS: Record<VoiceId, string> = {
+  blake_entry2: '/assets/sounds/voices/Blake_Williams_01.wav',
+  elizabeth_ward1: '/assets/sounds/voices/Elizabeth_Whisper_01-3DX.wav',
+};
+
+interface ActiveVoiceHandle {
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  panner: PannerNode | null;
+  fadeTimer: number | null;
+  stopped: boolean;
+}
+
 export class BinauralAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -120,6 +135,11 @@ export class BinauralAudioEngine {
   private listenerPos = { x: 0, y: 1.6, z: 0 };
   private listenerForward = { x: 0, y: 0, z: -1 };
   private listenerRight = { x: 1, y: 0, z: 0 };
+  private voiceRawPromises = new Map<VoiceId, Promise<ArrayBuffer | null>>();
+  private voiceBuffers = new Map<VoiceId, AudioBuffer>();
+  private voiceDecodePromises = new Map<VoiceId, Promise<AudioBuffer | null>>();
+  private activeVoices = new Map<VoiceId, ActiveVoiceHandle>();
+  private voicePlayTokens = new Map<VoiceId, number>();
 
   public init(): void {
     if (this.initialized && this.ctx) {
@@ -2373,7 +2393,7 @@ export class BinauralAudioEngine {
         break;
       case 'sofa_thud':
         tone(90, 34, 0.28, 'sine', 0.32, 0, false);
-        noiseBurst(0.24, 240, 2.8, 0.2, 0.04, true);
+        noiseBurst(0.24, 240, 2.8, 0.2, 0.04);
         break;
       case 'locker_creak':
         // Loud rusted steel locker door hinge creak + latch clank
@@ -2396,7 +2416,7 @@ export class BinauralAudioEngine {
         tone(112, 92, 0.95, 'sawtooth', 0.3, 0.52, true);
         tone(56, 54, 1.35, 'sine', 0.38, 0.35, false);
         noiseBurst(0.65, 620, 1.4, 0.32, 0.08);
-        noiseBurst(1.05, 340, 1.2, 0.28, 0.52, true);
+        noiseBurst(1.05, 340, 1.2, 0.28, 0.52);
         break;
     }
   }
@@ -2823,7 +2843,282 @@ export class BinauralAudioEngine {
     }
   }
 
+  private downmixBufferToMono(buffer: AudioBuffer): AudioBuffer {
+    if (!this.ctx || buffer.numberOfChannels <= 1) return buffer;
+    const length = buffer.length;
+    const numChannels = buffer.numberOfChannels;
+    const mono = this.ctx.createBuffer(1, length, buffer.sampleRate);
+    const out = mono.getChannelData(0);
+    const scale = 1 / numChannels;
+    for (let ch = 0; ch < numChannels; ch++) {
+      const data = buffer.getChannelData(ch);
+      for (let i = 0; i < length; i++) {
+        out[i] += data[i] * scale;
+      }
+    }
+    return mono;
+  }
+
+  private fetchVoiceRaw(id: VoiceId): Promise<ArrayBuffer | null> {
+    const existing = this.voiceRawPromises.get(id);
+    if (existing) return existing;
+    const promise = fetch(VOICE_URLS[id])
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .catch(() => null);
+    this.voiceRawPromises.set(id, promise);
+    return promise;
+  }
+
+  public preloadVoice(id: VoiceId): Promise<AudioBuffer | null> {
+    const cached = this.voiceBuffers.get(id);
+    if (cached) return Promise.resolve(cached);
+
+    const existingDecode = this.voiceDecodePromises.get(id);
+    if (existingDecode) return existingDecode;
+
+    const rawPromise = this.fetchVoiceRaw(id);
+    if (!this.ctx) {
+      return Promise.resolve(null);
+    }
+
+    const ctx = this.ctx;
+    const decodePromise = rawPromise
+      .then(async (raw) => {
+        if (!raw || this.ctx !== ctx) return null;
+        // Clone buffer slice because decodeAudioData detaches the passed ArrayBuffer
+        const decoded = await ctx.decodeAudioData(raw.slice(0));
+        if (this.ctx !== ctx) return null;
+        const finalBuf = id === 'elizabeth_ward1' ? this.downmixBufferToMono(decoded) : decoded;
+        this.voiceBuffers.set(id, finalBuf);
+        return finalBuf;
+      })
+      .catch(() => null)
+      .finally(() => {
+        if (this.voiceDecodePromises.get(id) === decodePromise) {
+          this.voiceDecodePromises.delete(id);
+        }
+      });
+
+    this.voiceDecodePromises.set(id, decodePromise);
+    return decodePromise;
+  }
+
+  private cleanupVoiceHandle(id: VoiceId, handle: ActiveVoiceHandle): void {
+    if (handle.fadeTimer !== null) {
+      clearTimeout(handle.fadeTimer);
+      handle.fadeTimer = null;
+    }
+    handle.stopped = true;
+    try {
+      handle.source.onended = null;
+      handle.source.stop();
+    } catch {
+      // Ignore already-stopped source errors
+    }
+    try {
+      handle.source.disconnect();
+      handle.gain.disconnect();
+      handle.panner?.disconnect();
+    } catch {
+      // Ignore already-disconnected node errors
+    }
+    if (this.activeVoices.get(id) === handle) {
+      this.activeVoices.delete(id);
+    }
+  }
+
+  public stopVoice(id: VoiceId, fadeSec = 0.2): void {
+    const nextToken = (this.voicePlayTokens.get(id) ?? 0) + 1;
+    this.voicePlayTokens.set(id, nextToken);
+
+    const handle = this.activeVoices.get(id);
+    if (!handle || handle.stopped) return;
+    handle.stopped = true;
+
+    if (handle.fadeTimer !== null) {
+      clearTimeout(handle.fadeTimer);
+      handle.fadeTimer = null;
+    }
+
+    if (!this.ctx || fadeSec <= 0.01) {
+      this.cleanupVoiceHandle(id, handle);
+      return;
+    }
+
+    const now = this.ctx.currentTime;
+    const gainParam = handle.gain.gain;
+    const current = Math.max(0.0008, gainParam.value);
+    gainParam.cancelScheduledValues(now);
+    gainParam.setValueAtTime(current, now);
+    gainParam.exponentialRampToValueAtTime(0.0008, now + fadeSec);
+
+    const timerId = window.setTimeout(() => {
+      this.cleanupTimers.delete(timerId);
+      handle.fadeTimer = null;
+      this.cleanupVoiceHandle(id, handle);
+    }, Math.ceil(fadeSec * 1000) + 35);
+    handle.fadeTimer = timerId;
+    this.cleanupTimers.add(timerId);
+  }
+
+  private startDecodedVoice(
+    id: VoiceId,
+    buffer: AudioBuffer,
+    token: number,
+    opts?: {
+      volume?: number;
+      fadeInSec?: number;
+      worldPos?: { x: number; y: number; z: number };
+      onEnded?: () => void;
+      onError?: () => void;
+    }
+  ): void {
+    if (!this.ctx || !this.compressor) {
+      opts?.onError?.();
+      return;
+    }
+    if (this.voicePlayTokens.get(id) !== token) return;
+
+    const prev = this.activeVoices.get(id);
+    if (prev) {
+      this.cleanupVoiceHandle(id, prev);
+    }
+
+    const now = this.ctx.currentTime;
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+
+    const gain = this.ctx.createGain();
+    const targetGain = Math.max(0.01, Math.min(2.0, opts?.volume ?? 1.0));
+    const fadeIn = opts?.fadeInSec ?? 0.04;
+    if (fadeIn <= 0.001) {
+      gain.gain.setValueAtTime(targetGain, now);
+    } else {
+      gain.gain.setValueAtTime(0.0008, now);
+      gain.gain.linearRampToValueAtTime(targetGain, now + fadeIn);
+    }
+
+    let panner: PannerNode | null = null;
+    if (opts?.worldPos) {
+      panner = this.ctx.createPanner();
+      // Force HRTF panning for 3D localized voice acting (even on mobile)
+      panner.panningModel = 'HRTF';
+      panner.distanceModel = 'inverse';
+      panner.refDistance = 1.6;
+      panner.maxDistance = 24;
+      panner.rolloffFactor = 1.15;
+      panner.coneInnerAngle = 360;
+      panner.coneOuterAngle = 360;
+      if (panner.positionX) {
+        panner.positionX.setValueAtTime(opts.worldPos.x, now);
+        panner.positionY.setValueAtTime(opts.worldPos.y, now);
+        panner.positionZ.setValueAtTime(opts.worldPos.z, now);
+      } else if (panner.setPosition) {
+        panner.setPosition(opts.worldPos.x, opts.worldPos.y, opts.worldPos.z);
+      }
+      source.connect(gain);
+      gain.connect(panner);
+      panner.connect(this.compressor);
+    } else {
+      source.connect(gain);
+      gain.connect(this.compressor);
+    }
+
+    const handle: ActiveVoiceHandle = {
+      source,
+      gain,
+      panner,
+      fadeTimer: null,
+      stopped: false,
+    };
+    this.activeVoices.set(id, handle);
+
+    source.onended = () => {
+      const wasActive = this.activeVoices.get(id) === handle && !handle.stopped;
+      this.cleanupVoiceHandle(id, handle);
+      if (wasActive && this.voicePlayTokens.get(id) === token) {
+        opts?.onEnded?.();
+      }
+    };
+
+    try {
+      source.start(now);
+    } catch {
+      this.cleanupVoiceHandle(id, handle);
+      opts?.onError?.();
+    }
+  }
+
+  public playVoice(
+    id: VoiceId,
+    opts?: {
+      volume?: number;
+      fadeInSec?: number;
+      worldPos?: { x: number; y: number; z: number };
+      onEnded?: () => void;
+      onError?: () => void;
+    }
+  ): void {
+    this.resume();
+    const token = (this.voicePlayTokens.get(id) ?? 0) + 1;
+    this.voicePlayTokens.set(id, token);
+
+    const existing = this.activeVoices.get(id);
+    if (existing && !existing.stopped) {
+      this.stopVoiceInternalFade(id, existing, 0.08);
+    }
+
+    const cached = this.voiceBuffers.get(id);
+    if (cached && this.ctx && this.compressor) {
+      this.startDecodedVoice(id, cached, token, opts);
+      return;
+    }
+
+    void this.preloadVoice(id).then((buffer) => {
+      if (this.voicePlayTokens.get(id) !== token) return;
+      if (!buffer) {
+        opts?.onError?.();
+        return;
+      }
+      this.startDecodedVoice(id, buffer, token, opts);
+    });
+  }
+
+  private stopVoiceInternalFade(id: VoiceId, handle: ActiveVoiceHandle, fadeSec: number): void {
+    if (handle.stopped) return;
+    handle.stopped = true;
+    if (handle.fadeTimer !== null) {
+      clearTimeout(handle.fadeTimer);
+      handle.fadeTimer = null;
+    }
+    if (!this.ctx || fadeSec <= 0.01) {
+      this.cleanupVoiceHandle(id, handle);
+      return;
+    }
+    const now = this.ctx.currentTime;
+    const gainParam = handle.gain.gain;
+    gainParam.cancelScheduledValues(now);
+    gainParam.setValueAtTime(Math.max(0.0008, gainParam.value), now);
+    gainParam.exponentialRampToValueAtTime(0.0008, now + fadeSec);
+    const timerId = window.setTimeout(() => {
+      this.cleanupTimers.delete(timerId);
+      handle.fadeTimer = null;
+      this.cleanupVoiceHandle(id, handle);
+    }, Math.ceil(fadeSec * 1000) + 30);
+    handle.fadeTimer = timerId;
+    this.cleanupTimers.add(timerId);
+  }
+
   public dispose(): void {
+    for (const [id, handle] of Array.from(this.activeVoices.entries())) {
+      this.voicePlayTokens.set(id, (this.voicePlayTokens.get(id) ?? 0) + 1);
+      this.cleanupVoiceHandle(id, handle);
+    }
+    this.activeVoices.clear();
+    this.voicePlayTokens.clear();
+    this.voiceDecodePromises.clear();
+    this.voiceBuffers.clear();
+    this.voiceRawPromises.clear();
     for (const id of this.cleanupTimers) {
       clearTimeout(id);
     }

@@ -115,19 +115,19 @@ export const KeypadModal: React.FC<KeypadModalProps> = ({
   }, [expectedCode, onClose, onDigitFeedback, onPlaySound, onSolved]);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#050608]/90 p-3 sm:p-4 text-[#E8E6E1]">
-      <div className="max-h-[92dvh] w-full max-w-sm overflow-y-auto vhs-scroll border border-[#2C3540] bg-[#090B0E] p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-[#1E242B] pb-3">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060807]/92 p-3 sm:p-4 text-[#E6EFE7]">
+      <div className="max-h-[92dvh] w-full max-w-sm overflow-y-auto vhs-scroll border border-[#242D26] bg-[#0A0D0B] p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-[#1E2620] pb-3">
           <div className="flex items-center gap-2">
-            <Lock className="h-4 w-4 text-[#F59E0B]" />
-            <h2 className="font-display text-xl font-semibold text-white">{label}</h2>
+            <Lock className="h-4 w-4 text-[#52c844]" />
+            <h2 className="font-display text-xl font-semibold text-[#E8FCE5]">{label}</h2>
           </div>
           <div className="flex items-center gap-1">
             {onOpenNotebook && (
               <button
                 type="button"
                 onClick={() => onOpenNotebook(digitsRef.current)}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[#F59E0B] hover:text-white"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[#52c844] hover:text-white"
                 aria-label="Open Notebook"
               >
                 <BookOpen className="h-4 w-4" />
@@ -136,7 +136,7 @@ export const KeypadModal: React.FC<KeypadModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[#9CA3AF] hover:text-white"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[#8E9B90] hover:text-white"
               aria-label="Close keypad"
             >
               <X className="h-4 w-4" />
@@ -144,14 +144,14 @@ export const KeypadModal: React.FC<KeypadModalProps> = ({
           </div>
         </div>
 
-        <div className="border border-[#2C3540] bg-[#050608] py-3 text-center font-mono-osd text-2xl tracking-[0.45em] text-[#F59E0B] tabular-nums">
+        <div className="border border-[#242D26] bg-[#060807] py-3 text-center font-mono-osd text-2xl tracking-[0.45em] text-[#52c844] tabular-nums">
           {digits.padEnd(4, '_')}
         </div>
 
         {errorMsg ? (
           <p className="text-center font-mono-osd text-xs text-[#E53935]">{errorMsg}</p>
         ) : (
-          <p className="text-center text-xs text-[#9CA3AF]">{hint}</p>
+          <p className="text-center text-xs text-[#8E9B90]">{hint}</p>
         )}
 
         <div className="grid grid-cols-3 gap-2">
@@ -160,7 +160,7 @@ export const KeypadModal: React.FC<KeypadModalProps> = ({
               key={n}
               type="button"
               onClick={() => pressDigit(n)}
-              className="min-h-[48px] border border-[#232A33] bg-[#14181F] py-3 font-mono-osd text-base text-white hover:border-[#F59E0B] hover:bg-[#1E242B]"
+              className="min-h-[48px] border border-[#242D26] bg-[#121814] py-3 font-mono-osd text-base text-[#E8FCE5] hover:border-[#52c844] hover:bg-[#18201A]"
             >
               {n}
             </button>
@@ -171,7 +171,7 @@ export const KeypadModal: React.FC<KeypadModalProps> = ({
               onPlaySound('click');
               setDigits((d) => d.slice(0, -1));
             }}
-            className="flex min-h-[48px] items-center justify-center border border-[#232A33] bg-[#14181F] py-3 text-[#D1D5DB] hover:border-[#F59E0B] hover:text-white"
+            className="flex min-h-[48px] items-center justify-center border border-[#242D26] bg-[#121814] py-3 text-[#C4D3C6] hover:border-[#52c844] hover:text-white"
             aria-label="Backspace"
           >
             <Delete className="h-4 w-4" />
@@ -179,14 +179,14 @@ export const KeypadModal: React.FC<KeypadModalProps> = ({
           <button
             type="button"
             onClick={() => pressDigit('0')}
-            className="min-h-[48px] border border-[#232A33] bg-[#14181F] py-3 font-mono-osd text-base text-white hover:border-[#F59E0B] hover:bg-[#1E242B]"
+            className="min-h-[48px] border border-[#242D26] bg-[#121814] py-3 font-mono-osd text-base text-[#E8FCE5] hover:border-[#52c844] hover:bg-[#18201A]"
           >
             0
           </button>
           <button
             type="button"
             onClick={handleSubmit}
-            className="flex min-h-[48px] items-center justify-center border border-[#10B981] bg-[#10B981] py-3 font-mono-osd text-xs font-semibold text-black hover:bg-[#34D399]"
+            className="flex min-h-[48px] items-center justify-center border border-[#52c844] bg-[#52c844] py-3 font-mono-osd text-xs font-semibold text-[#060807] hover:bg-[#9be890]"
             aria-label="Submit code"
           >
             <Check className="h-4 w-4" />
@@ -245,26 +245,26 @@ export const BreakerModal: React.FC<BreakerModalProps> = ({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#050608]/90 p-3 sm:p-4 text-[#E8E6E1]">
-      <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto vhs-scroll border border-[#2C3540] bg-[#090B0E] p-4 sm:p-6 space-y-5">
-        <div className="flex items-center justify-between border-b border-[#1E242B] pb-3">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060807]/92 p-3 sm:p-4 text-[#E6EFE7]">
+      <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto vhs-scroll border border-[#242D26] bg-[#0A0D0B] p-4 sm:p-6 space-y-5">
+        <div className="flex items-center justify-between border-b border-[#1E2620] pb-3">
           <div className="flex items-center gap-2">
-            <Sliders className="h-4 w-4 text-[#F59E0B] shrink-0" />
-            <h2 className="font-display text-lg sm:text-xl font-semibold text-white">
+            <Sliders className="h-4 w-4 text-[#52c844] shrink-0" />
+            <h2 className="font-display text-lg sm:text-xl font-semibold text-[#E8FCE5]">
               {title}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[#9CA3AF] hover:text-white shrink-0"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[#8E9B90] hover:text-white shrink-0"
             aria-label="Close breaker panel"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <p className="text-xs leading-relaxed text-[#9CA3AF]">{description}</p>
+        <p className="text-xs leading-relaxed text-[#8E9B90]">{description}</p>
 
         <div className="grid grid-cols-3 gap-2 sm:gap-4">
           {(['Relay I', 'Relay II', 'Relay III'] as const).map((name, idx) => {
@@ -276,18 +276,18 @@ export const BreakerModal: React.FC<BreakerModalProps> = ({
                 onClick={() => flip(idx as 0 | 1 | 2)}
                 className={`flex min-h-[120px] flex-col items-center justify-between border p-2.5 sm:p-4 transition-colors ${
                   on
-                    ? 'border-[#F59E0B] bg-[#14181F] text-white'
-                    : 'border-[#232A33] bg-[#050608] text-[#9CA3AF] hover:border-[#F59E0B]/60'
+                    ? 'border-[#52c844] bg-[#121814] text-[#E8FCE5]'
+                    : 'border-[#242D26] bg-[#060807] text-[#8E9B90] hover:border-[#52c844]/60'
                 }`}
               >
                 <span className="font-mono-osd text-[11px] sm:text-xs">{name}</span>
-                <div className="my-2 flex h-14 w-7 flex-col justify-between border border-[#2C3540] bg-black p-1">
-                  <div className={`h-5 w-full ${on ? 'bg-[#10B981]' : 'bg-transparent'}`} />
-                  <div className={`h-5 w-full ${!on ? 'bg-[#4B5563]' : 'bg-transparent'}`} />
+                <div className="my-2 flex h-14 w-7 flex-col justify-between border border-[#242D26] bg-black p-1">
+                  <div className={`h-5 w-full ${on ? 'bg-[#52c844]' : 'bg-transparent'}`} />
+                  <div className={`h-5 w-full ${!on ? 'bg-[#4B5E4E]' : 'bg-transparent'}`} />
                 </div>
                 <span
                   className={`font-mono-osd text-[11px] sm:text-xs font-semibold ${
-                    on ? 'text-[#10B981]' : 'text-[#9CA3AF]'
+                    on ? 'text-[#52c844]' : 'text-[#8E9B90]'
                   }`}
                 >
                   {on ? 'UP / ON' : 'DN / OFF'}
@@ -297,14 +297,14 @@ export const BreakerModal: React.FC<BreakerModalProps> = ({
           })}
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#1E242B] pt-4">
-          <span className={`font-mono-osd text-xs ${energized ? 'text-[#10B981]' : 'text-[#F59E0B]'}`}>
+        <div className="flex items-center justify-between border-t border-[#1E2620] pt-4">
+          <span className={`font-mono-osd text-xs ${energized ? 'text-[#52c844]' : 'text-[#B8F2B0]'}`}>
             {energized ? energizedLabel : offlineLabel}
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] border border-[#F59E0B] bg-[#F59E0B] px-5 py-2 font-mono-osd text-xs font-semibold text-black hover:bg-[#FBBF24]"
+            className="min-h-[44px] border border-[#52c844] bg-[#52c844] px-5 py-2 font-mono-osd text-xs font-semibold text-[#060807] hover:bg-[#9be890]"
           >
             Done
           </button>
@@ -346,11 +346,11 @@ export const PauseModal: React.FC<PauseModalProps> = ({
   }, [onResume]);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#050608]/88 p-3 sm:p-4 text-[#E8E6E1]">
-      <div className="max-h-[92dvh] w-full max-w-sm overflow-y-auto vhs-scroll border border-[#2C3540] bg-[#090B0E] p-5 sm:p-6 space-y-4">
-        <div className="border-b border-[#1E242B] pb-3">
-          <div className="font-mono-osd text-xs text-[#F59E0B]">SURVEY PAUSED</div>
-          <h2 className="font-display text-3xl font-semibold text-white">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060807]/90 p-3 sm:p-4 text-[#E6EFE7]">
+      <div className="max-h-[92dvh] w-full max-w-sm overflow-y-auto vhs-scroll border border-[#242D26] bg-[#0A0D0B] p-5 sm:p-6 space-y-4">
+        <div className="border-b border-[#1E2620] pb-3">
+          <div className="font-mono-osd text-xs text-[#52c844]">SURVEY PAUSED</div>
+          <h2 className="font-display text-3xl font-semibold text-[#E8FCE5]">
             Wretchwood State Hospital
           </h2>
         </div>
@@ -359,31 +359,31 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           <button
             type="button"
             onClick={onResume}
-            className="min-h-[48px] border border-[#E53935] bg-[#E53935] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#DC2626]"
+            className="min-h-[48px] border border-[#52c844] bg-[#52c844] px-4 py-2.5 text-sm font-semibold text-[#060807] hover:bg-[#9be890]"
           >
             Resume Survey
           </button>
           <button
             type="button"
             onClick={onOpenDiary}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 border border-[#2C3540] bg-[#14181F] px-4 py-2.5 text-sm text-white hover:border-[#F59E0B]"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 border border-[#242D26] bg-[#121814] px-4 py-2.5 text-sm text-[#DDFBE0] hover:border-[#52c844] hover:text-white"
           >
-            <BookOpen className="h-4 w-4 text-[#F59E0B]" />
+            <BookOpen className="h-4 w-4 text-[#52c844]" />
             Notebook
           </button>
           <button
             type="button"
             onClick={onOpenSettings}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 border border-[#2C3540] bg-[#14181F] px-4 py-2.5 text-sm text-white hover:border-[#F59E0B]"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 border border-[#242D26] bg-[#121814] px-4 py-2.5 text-sm text-[#DDFBE0] hover:border-[#52c844] hover:text-white"
           >
-            <Settings className="h-4 w-4 text-[#F59E0B]" />
+            <Settings className="h-4 w-4 text-[#52c844]" />
             Settings
           </button>
           {canFullscreen && (
             <button
               type="button"
               onClick={onToggleFullscreen}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 border border-[#2C3540] bg-[#14181F] px-4 py-2.5 text-sm text-white hover:border-[#F59E0B]"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 border border-[#242D26] bg-[#121814] px-4 py-2.5 text-sm text-[#DDFBE0] hover:border-[#52c844] hover:text-white"
             >
               {isFullscreen ? (
                 <>
@@ -402,7 +402,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           <button
             type="button"
             onClick={onQuitToTitle}
-            className="min-h-[44px] border border-[#1E242B] px-4 py-2 text-xs font-mono-osd text-[#9CA3AF] hover:border-[#2C3540] hover:text-white"
+            className="min-h-[44px] border border-[#1E2620] px-4 py-2 text-xs font-mono-osd text-[#8E9B90] hover:border-[#242D26] hover:text-[#E8FCE5]"
           >
             Exit to Title Screen
           </button>
@@ -461,14 +461,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#050608]/90 p-3 sm:p-4 text-[#E8E6E1]">
-      <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto vhs-scroll border border-[#2C3540] bg-[#090B0E] p-5 sm:p-6 space-y-5">
-        <div className="flex items-center justify-between border-b border-[#1E242B] pb-3">
-          <h2 className="font-display text-2xl font-semibold text-white">Betamovie Settings</h2>
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060807]/92 p-3 sm:p-4 text-[#E6EFE7]">
+      <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto vhs-scroll border border-[#242D26] bg-[#0A0D0B] p-5 sm:p-6 space-y-5">
+        <div className="flex items-center justify-between border-b border-[#1E2620] pb-3">
+          <h2 className="font-display text-2xl font-semibold text-[#E8FCE5]">Betamovie Settings</h2>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[#9CA3AF] hover:text-white"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[#8E9B90] hover:text-white"
             aria-label="Close settings"
           >
             <X className="h-4 w-4" />
@@ -476,10 +476,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         <div className="space-y-4 text-sm">
-          <div className="space-y-2 border-b border-[#1E242B] pb-3.5">
+          <div className="space-y-2 border-b border-[#1E2620] pb-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono-osd text-xs">
-              <span className="text-white">Pace Preset</span>
-              <span className="text-[#F59E0B]">
+              <span className="text-[#E8FCE5]">Pace Preset</span>
+              <span className="text-[#52c844]">
                 {DIFFICULTY_CONFIG[settings.difficulty].label}
               </span>
             </div>
@@ -496,8 +496,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onClick={() => onChange({ ...settings, difficulty: mode })}
                     className={`min-h-[44px] border px-2.5 py-2 font-mono-osd text-xs transition-colors whitespace-nowrap shrink-0 ${
                       active
-                        ? 'border-[#F59E0B] bg-[#F59E0B] font-semibold text-black'
-                        : 'border-[#232A33] bg-[#14181F] text-[#D1D5DB] hover:border-[#F59E0B]/60 hover:text-white'
+                        ? 'border-[#52c844] bg-[#52c844] font-semibold text-[#060807]'
+                        : 'border-[#242D26] bg-[#121814] text-[#C4D3C6] hover:border-[#52c844]/65 hover:text-white'
                     }`}
                   >
                     {cfg.label}
@@ -507,10 +507,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          <div className="space-y-2 border-b border-[#1E242B] pb-3.5">
+          <div className="space-y-2 border-b border-[#1E2620] pb-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono-osd text-xs">
-              <span className="text-white">Touch Controls</span>
-              <span className="text-[#9CA3AF]">
+              <span className="text-[#E8FCE5]">Touch Controls</span>
+              <span className="text-[#8E9B90]">
                 {settings.touchControls === 'auto'
                   ? 'Automatic on mobile & touch'
                   : settings.touchControls === 'on'
@@ -531,8 +531,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onClick={() => onChange({ ...settings, touchControls: mode })}
                     className={`min-h-[44px] border px-2.5 py-2 font-mono-osd text-xs transition-colors whitespace-nowrap shrink-0 ${
                       active
-                        ? 'border-[#F59E0B] bg-[#F59E0B] font-semibold text-black'
-                        : 'border-[#232A33] bg-[#14181F] text-[#D1D5DB] hover:border-[#F59E0B]/60 hover:text-white'
+                        ? 'border-[#52c844] bg-[#52c844] font-semibold text-[#060807]'
+                        : 'border-[#242D26] bg-[#121814] text-[#C4D3C6] hover:border-[#52c844]/65 hover:text-white'
                     }`}
                   >
                     {label}
@@ -545,7 +545,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <label className="block space-y-1.5">
             <div className="flex justify-between font-mono-osd text-xs">
               <span>Master Volume</span>
-              <span className="text-[#F59E0B] tabular-nums">
+              <span className="text-[#52c844] tabular-nums">
                 {Math.round(settings.masterVolume * 100)}%
               </span>
             </div>
@@ -556,14 +556,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               step={0.05}
               value={settings.masterVolume}
               onChange={(e) => onChange({ ...settings, masterVolume: Number(e.target.value) })}
-              className="w-full accent-[#F59E0B]"
+              className="w-full accent-[#52c844]"
             />
           </label>
 
           <label className="block space-y-1.5">
             <div className="flex justify-between font-mono-osd text-xs">
               <span>Look Sensitivity</span>
-              <span className="text-[#F59E0B] tabular-nums">
+              <span className="text-[#52c844] tabular-nums">
                 {settings.mouseSensitivity.toFixed(1)}x
               </span>
             </div>
@@ -574,7 +574,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               step={0.1}
               value={settings.mouseSensitivity}
               onChange={(e) => onChange({ ...settings, mouseSensitivity: Number(e.target.value) })}
-              className="w-full accent-[#F59E0B]"
+              className="w-full accent-[#52c844]"
             />
           </label>
 
@@ -588,7 +588,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 Betamax Magnetic Grain
                 {directorsPass && settings.rawVisuals ? ' (Off in Raw Mode)' : ''}
               </span>
-              <span className="text-[#F59E0B] tabular-nums">
+              <span className="text-[#52c844] tabular-nums">
                 {Math.round(settings.vhsGrain * 100)}%
               </span>
             </div>
@@ -600,18 +600,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               disabled={directorsPass && settings.rawVisuals}
               value={settings.vhsGrain}
               onChange={(e) => onChange({ ...settings, vhsGrain: Number(e.target.value) })}
-              className="w-full accent-[#F59E0B] disabled:cursor-not-allowed"
+              className="w-full accent-[#52c844] disabled:cursor-not-allowed"
             />
           </label>
 
           <label
-            className={`flex min-h-[44px] items-center justify-between border-t border-[#1E242B] pt-3 ${
+            className={`flex min-h-[44px] items-center justify-between border-t border-[#1E2620] pt-3 ${
               directorsPass && settings.rawVisuals ? 'opacity-45' : ''
             }`}
           >
             <div>
-              <div className="text-sm font-medium text-white">Reduced Flash &amp; Motion</div>
-              <div className="text-xs text-[#9CA3AF]">
+              <div className="text-sm font-medium text-[#E8FCE5]">Reduced Flash &amp; Motion</div>
+              <div className="text-xs text-[#8E9B90]">
                 Disables camera turn bank &amp; tape tracking tears
               </div>
             </div>
@@ -620,18 +620,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               checked={settings.reducedFlash}
               disabled={directorsPass && settings.rawVisuals}
               onChange={(e) => onChange({ ...settings, reducedFlash: e.target.checked })}
-              className="h-5 w-5 accent-[#F59E0B]"
+              className="h-5 w-5 accent-[#52c844]"
             />
           </label>
 
           <div
-            className={`flex items-center justify-between gap-3 border-t border-[#1E242B] pt-3.5 ${
+            className={`flex items-center justify-between gap-3 border-t border-[#1E2620] pt-3.5 ${
               !hardwareShadowsSupported ? 'opacity-65' : ''
             }`}
           >
             <div className="min-w-0">
-              <div className="text-sm font-medium text-white">Realistic Shadows (Soft High)</div>
-              <div className="mt-0.5 text-xs text-[#9CA3AF]">
+              <div className="text-sm font-medium text-[#E8FCE5]">Realistic Shadows (Soft High)</div>
+              <div className="mt-0.5 text-xs text-[#8E9B90]">
                 {hardwareShadowsSupported
                   ? 'Soft multi-light shadows for nearby ceiling fixtures and camcorder beam'
                   : 'Requires hardware WebGL GPU acceleration (disabled on software renderers for smooth FPS)'}
@@ -647,10 +647,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               }
               className={`min-h-[44px] border px-3 py-2 font-mono-osd text-xs transition-colors whitespace-nowrap shrink-0 ${
                 !hardwareShadowsSupported
-                  ? 'border-[#232A33] bg-[#0F1318] text-[#6B7280] cursor-not-allowed'
+                  ? 'border-[#1E2620] bg-[#0C110D] text-[#5B6B5E] cursor-not-allowed'
                   : settings.realisticShadows
-                    ? 'border-[#10B981] bg-[#10B981] font-semibold text-black hover:bg-[#34D399]'
-                    : 'border-[#2C3540] bg-[#14181F] text-[#E8E6E1] hover:border-[#F59E0B] hover:text-white'
+                    ? 'border-[#52c844] bg-[#52c844] font-semibold text-[#060807] hover:bg-[#9be890]'
+                    : 'border-[#242D26] bg-[#121814] text-[#DDFBE0] hover:border-[#52c844] hover:text-white'
               }`}
             >
               {!hardwareShadowsSupported
@@ -662,13 +662,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {directorsPass && (
-            <div className="flex items-center justify-between gap-3 border-t border-[#1E242B] pt-3.5">
+            <div className="flex items-center justify-between gap-3 border-t border-[#1E2620] pt-3.5">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 text-sm font-medium text-white">
+                <div className="flex items-center gap-2 text-sm font-medium text-[#E8FCE5]">
                   <span>Raw Realistic Visuals</span>
-                  <span className="font-mono-osd text-[10px] text-[#F59E0B]">· PASS</span>
+                  <span className="font-mono-osd text-[10px] text-[#52c844]">· PASS</span>
                 </div>
-                <div className="mt-0.5 text-xs text-[#9CA3AF]">
+                <div className="mt-0.5 text-xs text-[#8E9B90]">
                   Disables Betamax chroma bleed, scanlines &amp; HUD overlays for clean 3D
                 </div>
               </div>
@@ -679,8 +679,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={() => onChange({ ...settings, rawVisuals: !settings.rawVisuals })}
                 className={`min-h-[44px] border px-3 py-2 font-mono-osd text-xs transition-colors whitespace-nowrap shrink-0 ${
                   settings.rawVisuals
-                    ? 'border-[#10B981] bg-[#10B981] font-semibold text-black hover:bg-[#34D399]'
-                    : 'border-[#2C3540] bg-[#14181F] text-[#E8E6E1] hover:border-[#F59E0B] hover:text-white'
+                    ? 'border-[#52c844] bg-[#52c844] font-semibold text-[#060807] hover:bg-[#9be890]'
+                    : 'border-[#242D26] bg-[#121814] text-[#DDFBE0] hover:border-[#52c844] hover:text-white'
                 }`}
               >
                 {settings.rawVisuals ? 'ON · RAW' : 'OFF · BETA'}
@@ -688,19 +688,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           )}
 
-          <div className="space-y-2.5 border-t border-[#1E242B] pt-3.5">
+          <div className="space-y-2.5 border-t border-[#1E2620] pt-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-medium text-white">
-                <Headphones className="h-4 w-4 text-[#F59E0B] shrink-0" />
+              <div className="flex items-center gap-2 text-xs font-medium text-[#E8FCE5]">
+                <Headphones className="h-4 w-4 text-[#52c844] shrink-0" />
                 <span>Binaural 3D Audio · Headphones Recommended</span>
               </div>
-              <span className="font-mono-osd text-[10px] text-[#34D399]">HRTF STEREO</span>
+              <span className="font-mono-osd text-[10px] text-[#9be890]">HRTF STEREO</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => handleTest('left')}
-                className="inline-flex min-h-[44px] items-center gap-1.5 border border-[#2C3540] bg-[#14181F] px-3 py-2 font-mono-osd text-xs text-[#E8E6E1] hover:border-[#F59E0B] whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[44px] items-center gap-1.5 border border-[#242D26] bg-[#121814] px-3 py-2 font-mono-osd text-xs text-[#DDFBE0] hover:border-[#52c844] whitespace-nowrap shrink-0"
               >
                 <Volume2 className="h-3.5 w-3.5" />
                 Left
@@ -708,25 +708,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleTest('center')}
-                className="inline-flex min-h-[44px] items-center gap-1.5 border border-[#2C3540] bg-[#14181F] px-3 py-2 font-mono-osd text-xs text-[#E8E6E1] hover:border-[#F59E0B] whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[44px] items-center gap-1.5 border border-[#242D26] bg-[#121814] px-3 py-2 font-mono-osd text-xs text-[#DDFBE0] hover:border-[#52c844] whitespace-nowrap shrink-0"
               >
                 Center
               </button>
               <button
                 type="button"
                 onClick={() => handleTest('right')}
-                className="inline-flex min-h-[44px] items-center gap-1.5 border border-[#2C3540] bg-[#14181F] px-3 py-2 font-mono-osd text-xs text-[#E8E6E1] hover:border-[#F59E0B] whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[44px] items-center gap-1.5 border border-[#242D26] bg-[#121814] px-3 py-2 font-mono-osd text-xs text-[#DDFBE0] hover:border-[#52c844] whitespace-nowrap shrink-0"
               >
                 <Volume2 className="h-3.5 w-3.5" />
                 Right
               </button>
               {testedSide && (
-                <span className="font-mono-osd text-[11px] text-[#10B981]">{testedSide}</span>
+                <span className="font-mono-osd text-[11px] text-[#52c844]">{testedSide}</span>
               )}
             </div>
           </div>
 
-          <div className="border-t border-[#1E242B] pt-3">
+          <div className="border-t border-[#1E2620] pt-3">
             <DirectorsPassBox
               active={directorsPass}
               onRedeemCode={onRedeemDirectorCode}
@@ -736,11 +736,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </div>
 
-        <div className="flex justify-end border-t border-[#1E242B] pt-4">
+        <div className="flex justify-end border-t border-[#1E2620] pt-4">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] border border-[#F59E0B] bg-[#F59E0B] px-5 py-2 font-mono-osd text-xs font-semibold text-black hover:bg-[#FBBF24]"
+            className="min-h-[44px] border border-[#52c844] bg-[#52c844] px-5 py-2 font-mono-osd text-xs font-semibold text-[#060807] hover:bg-[#9be890]"
           >
             Save &amp; Close
           </button>
@@ -776,36 +776,36 @@ export const SurveyCompleteModal: React.FC<SurveyCompleteModalProps> = ({
   onQuitToTitle,
 }) => {
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#050608]/92 p-3 sm:p-4 text-[#E8E6E1]">
-      <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto vhs-scroll border border-[#2C3540] bg-[#090B0E] p-6 space-y-5">
-        <div className="border-b border-[#1E242B] pb-3 space-y-1">
-          <div className="font-mono-osd text-xs tracking-widest text-[#10B981]">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060807]/94 p-3 sm:p-4 text-[#E6EFE7]">
+      <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto vhs-scroll border border-[#242D26] bg-[#0A0D0B] p-6 space-y-5">
+        <div className="border-b border-[#1E2620] pb-3 space-y-1">
+          <div className="font-mono-osd text-xs tracking-widest text-[#52c844]">
             WRETCHWOOD HOSPITAL · SURVEY COMPLETE
           </div>
-          <h2 className="font-display text-3xl font-semibold text-white">
+          <h2 className="font-display text-3xl font-semibold text-[#E8FCE5]">
             Hospital Survey Logged
           </h2>
-          <p className="text-xs leading-relaxed text-[#9CA3AF]">
+          <p className="text-xs leading-relaxed text-[#8E9B90]">
             Field survey footage and notebook findings recorded across Wretchwood State Hospital.
           </p>
         </div>
 
         <div className="grid grid-cols-3 gap-2 font-mono-osd text-center">
-          <div className="border border-[#232A33] bg-[#0E1217] p-3">
-            <div className="text-[10px] text-[#9CA3AF]">TAPE TIME</div>
-            <div className="mt-1 text-base font-semibold text-white tabular-nums">
+          <div className="border border-[#242D26] bg-[#0C110D] p-3">
+            <div className="text-[10px] text-[#8E9B90]">TAPE TIME</div>
+            <div className="mt-1 text-base font-semibold text-[#E8FCE5] tabular-nums">
               {formatDuration(timeSeconds)}
             </div>
           </div>
-          <div className="border border-[#232A33] bg-[#0E1217] p-3">
-            <div className="text-[10px] text-[#9CA3AF]">NOTEBOOK</div>
-            <div className="mt-1 text-base font-semibold text-[#F59E0B] tabular-nums">
+          <div className="border border-[#242D26] bg-[#0C110D] p-3">
+            <div className="text-[10px] text-[#8E9B90]">NOTEBOOK</div>
+            <div className="mt-1 text-base font-semibold text-[#B8F2B0] tabular-nums">
               {entriesFound}/{totalEntries}
             </div>
           </div>
-          <div className="border border-[#232A33] bg-[#0E1217] p-3">
-            <div className="text-[10px] text-[#9CA3AF]">DOORS</div>
-            <div className="mt-1 text-base font-semibold text-[#10B981] tabular-nums">
+          <div className="border border-[#242D26] bg-[#0C110D] p-3">
+            <div className="text-[10px] text-[#8E9B90]">DOORS</div>
+            <div className="mt-1 text-base font-semibold text-[#52c844] tabular-nums">
               {doorsUnlocked}
             </div>
           </div>
@@ -815,21 +815,21 @@ export const SurveyCompleteModal: React.FC<SurveyCompleteModalProps> = ({
           <button
             type="button"
             onClick={onKeepExploring}
-            className="min-h-[48px] border border-[#F59E0B] bg-[#F59E0B] px-4 py-2.5 font-mono-osd text-xs font-semibold text-black hover:bg-[#FBBF24]"
+            className="min-h-[48px] border border-[#52c844] bg-[#52c844] px-4 py-2.5 font-mono-osd text-xs font-semibold text-[#060807] hover:bg-[#9be890]"
           >
             Continue Exploring
           </button>
           <button
             type="button"
             onClick={onRestart}
-            className="min-h-[44px] border border-[#2C3540] bg-[#14181F] px-4 py-2.5 font-mono-osd text-xs text-white hover:border-[#F59E0B]"
+            className="min-h-[44px] border border-[#242D26] bg-[#121814] px-4 py-2.5 font-mono-osd text-xs text-[#DDFBE0] hover:border-[#52c844] hover:text-white"
           >
             Start New Survey
           </button>
           <button
             type="button"
             onClick={onQuitToTitle}
-            className="min-h-[44px] border border-[#1E242B] px-4 py-2 font-mono-osd text-xs text-[#9CA3AF] hover:border-[#2C3540] hover:text-white"
+            className="min-h-[44px] border border-[#1E2620] px-4 py-2 font-mono-osd text-xs text-[#8E9B90] hover:border-[#242D26] hover:text-[#E8FCE5]"
           >
             Exit to Title Screen
           </button>
@@ -898,7 +898,7 @@ const FREIGHT_STOPS: ElevatorFloorStop[] = [
     zone: 'first_floor',
     code: '1F',
     hotkey: '1',
-    title: 'First Floor — Forensic Wing Airlock',
+    title: 'First Floor — Forensic Wing and Doctors Lounge Airlock',
     subtitle: 'Radiology, Blood Bank, 8-Bed ICU & Detention Access',
   },
   {
@@ -948,18 +948,18 @@ export const ElevatorModal: React.FC<ElevatorModalProps> = ({
   }, [activeZone, onClose, onPlaySound, onSelectDestination, stops]);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#050608]/90 p-3 sm:p-4 text-[#E8E6E1]">
-      <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto vhs-scroll border border-[#3B3324] bg-[#0B0D10] p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-[#1E242B] pb-3">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060807]/92 p-3 sm:p-4 text-[#E6EFE7]">
+      <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto vhs-scroll border border-[#242D26] bg-[#0A0D0B] p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-[#1E2620] pb-3">
           <div className="flex items-center gap-2.5">
-            <ArrowUpDown className="h-4 w-4 text-[#F59E0B]" />
+            <ArrowUpDown className="h-4 w-4 text-[#52c844]" />
             <div>
-              <h2 className="font-display text-xl font-semibold text-white">
+              <h2 className="font-display text-xl font-semibold text-[#E8FCE5]">
                 {elevatorKind === 'patient'
                   ? 'Patient Service Elevator No. 2'
                   : 'Large Freight & Service Hoist'}
               </h2>
-              <p className="font-mono-osd text-[10px] tracking-wider text-[#9CA3AF]">
+              <p className="font-mono-osd text-[10px] tracking-wider text-[#8E9B90]">
                 {elevatorKind === 'patient'
                   ? '3-STOP CAR PANEL · 1F · 2F · 3F'
                   : '4-STOP FREIGHT PANEL · B1-E · 1F · 2F · 3F'}
@@ -969,7 +969,7 @@ export const ElevatorModal: React.FC<ElevatorModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[#9CA3AF] hover:text-white"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[#8E9B90] hover:text-white"
             aria-label="Close elevator panel"
           >
             <X className="h-4 w-4" />
@@ -994,35 +994,35 @@ export const ElevatorModal: React.FC<ElevatorModalProps> = ({
                 }}
                 className={`w-full min-h-[56px] flex items-center gap-3.5 border p-3 text-left transition-colors ${
                   isCurrent
-                    ? 'border-[#F59E0B] bg-[#F59E0B]/12'
-                    : 'border-[#232A33] bg-[#13171D] hover:border-[#F59E0B] hover:bg-[#191F27]'
+                    ? 'border-[#52c844] bg-[#52c844]/14'
+                    : 'border-[#242D26] bg-[#101511] hover:border-[#52c844] hover:bg-[#161F18]'
                 }`}
               >
                 <div
                   className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 font-mono-osd text-sm font-bold tracking-tight ${
                     isCurrent
-                      ? 'border-[#F59E0B] bg-[#F59E0B] text-black shadow-[0_0_12px_rgba(245,158,11,0.45)]'
-                      : 'border-[#4B5563] bg-[#0B0D10] text-[#E5E7EB]'
+                      ? 'border-[#52c844] bg-[#52c844] text-[#060807] shadow-[0_0_12px_rgba(82,200,68,0.45)]'
+                      : 'border-[#3B4B3E] bg-[#0A0D0B] text-[#DDFBE0]'
                   }`}
                 >
                   {stop.code}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-sm font-semibold text-white truncate">
+                    <span className="font-display text-sm font-semibold text-[#E8FCE5] truncate">
                       {stop.title}
                     </span>
                     <span
                       className={`font-mono-osd text-[10px] px-1.5 py-0.5 shrink-0 ${
                         isCurrent
-                          ? 'bg-[#F59E0B]/20 text-[#F59E0B]'
-                          : 'border border-[#2C3540] text-[#9CA3AF]'
+                          ? 'bg-[#52c844]/20 text-[#9be890]'
+                          : 'border border-[#242D26] text-[#8E9B90]'
                       }`}
                     >
                       {isCurrent ? 'CURRENT' : 'SELECT'}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[11px] leading-snug text-[#9CA3AF]">
+                  <p className="mt-0.5 text-[11px] leading-snug text-[#8E9B90]">
                     {stop.subtitle}
                   </p>
                 </div>
@@ -1031,7 +1031,7 @@ export const ElevatorModal: React.FC<ElevatorModalProps> = ({
           })}
         </div>
 
-        <p className="text-center font-mono-osd text-[10px] text-[#6B7280]">
+        <p className="text-center font-mono-osd text-[10px] text-[#6B7A6D]">
           Select destination floor or tap Cancel
         </p>
       </div>
@@ -1078,7 +1078,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           <button
             type="button"
             onClick={onQuitToTitle}
-            className="min-h-[44px] border border-[#2C3540] bg-[#14181F] px-4 py-2.5 font-mono-osd text-xs text-[#D1D5DB] hover:border-[#F59E0B] hover:text-white whitespace-nowrap shrink-0"
+            className="min-h-[44px] border border-[#242D26] bg-[#121814] px-4 py-2.5 font-mono-osd text-xs text-[#DDFBE0] hover:border-[#52c844] hover:text-white whitespace-nowrap shrink-0"
           >
             Return to Title
           </button>

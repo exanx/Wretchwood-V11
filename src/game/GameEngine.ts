@@ -18,7 +18,14 @@ import {
   PAPER_INSPECT_SPECS,
   PART1B_NOTE_IDS,
   PART1C_NOTE_IDS,
+  PART1D_NOTE_IDS,
+  PART1E_NOTE_IDS,
   ELIZABETH_WARD1_VOICE_LINE,
+  PART1D_STEALTH_TIP,
+  PART1D_HIDE_NOTICE,
+  PART1E_GRID_WARNING_TITLE,
+  PART1E_GRID_WARNING_BODY,
+  PART1E_INPATIENT_VO,
   SAVE_STORAGE_KEY,
   SECURITY_SAFE_CODE,
   SEQ1_KEY_IDS,
@@ -168,6 +175,8 @@ export interface EngineCallbacks {
 }
 
 export class GameEngine {
+  private static readonly STANDING_EYE_HEIGHT = 1.52;
+  private static readonly BASE_FOV = 58;
   private readonly container: HTMLElement;
   private readonly callbacks: EngineCallbacks;
   private readonly isSoftwareGl: boolean;
@@ -214,7 +223,7 @@ export class GameEngine {
   private lastPointerY = 0;
 
   private zoneId: ZoneId = 'first_floor';
-  private playerPos = new THREE.Vector3(0, 1.65, 17.1);
+  private playerPos = new THREE.Vector3(0, GameEngine.STANDING_EYE_HEIGHT, 17.1);
   private yaw = 0;
   private pitch = 0;
   private prevYawForBank = 0;
@@ -283,6 +292,8 @@ export class GameEngine {
   private chapterCardTimer = 0;
   private onboardingStep = -1;
   private onboardingStepTimer = 0;
+  private customOnboardingTip: OnboardingTipData | null = null;
+  private tipPaused = false;
   private activeWhisper: string | null = null;
   private activeWhisperTimer = 0;
   private cutBanner: string | null = null;
@@ -340,16 +351,29 @@ export class GameEngine {
   private surgeonHuntUnlocked = false;
   private firstFloorPowerCut = false;
   private loungeEncounterPhase: 'idle' | 'awaiting_turn' | 'standing_up' | 'active_chase' = 'idle';
+  private loungeSofaSpawned = false;
   private loungeGlitchBurst = 0;
   private loungeGlitchCueCooldown = 0;
   private loungeWakeOrigin = new THREE.Vector2(2.85, -15.95);
   private loungeBlackoutElapsed = 0;
+  private generatorCranks = 0;
+  private interactHoldActive = false;
+  private crankHoldProgress = 0;
+  private lastCrankCompleteTime = -10;
+  private breathHeartbeatTimer = 0;
+  private hideSpotUses = new Map<string, number>();
+  private lastUsedHideSpotKey: string | null = null;
+  private lastUsedHideSpotPos: { x: number; z: number } | null = null;
   private ward1ElizabethEvent: {
-    phase: 'awaiting_look' | 'locking_gaze';
+    phase: 'playing_voice' | 'awaiting_look' | 'locking_gaze';
     entity: THREE.Group;
+    basePos: THREE.Vector3;
     pos: THREE.Vector3;
+    anchorYaw: number;
+    anchorPitch: number;
     lookHoldTimer: number;
     voiceSpoken: boolean;
+    voiceFailSafeTimer: number;
   } | null = null;
   private warningCueTimer = 0.8;
   private warningFlashlightMult = 1.0;
@@ -447,7 +471,7 @@ export class GameEngine {
     this.scene.environmentIntensity = 0.008;
     this.syncEnvironmentLighting();
 
-    this.camera = new THREE.PerspectiveCamera(68, width / height, 0.08, 120);
+    this.camera = new THREE.PerspectiveCamera(GameEngine.BASE_FOV, width / height, 0.08, 120);
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
     this.buildCrucifixViewRig();
@@ -777,6 +801,23 @@ export class GameEngine {
     this.pitch = THREE.MathUtils.clamp(this.pitch, -0.58, 0.58);
   }
 
+  private clampLookDuringElizabethVoice(): void {
+    const ev = this.ward1ElizabethEvent;
+    if (!ev || ev.phase !== 'playing_voice') return;
+    let deltaYaw = this.yaw - ev.anchorYaw;
+    while (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
+    while (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
+    const maxYawOffset = Math.PI / 6; // ~30 degrees left/right
+    deltaYaw = THREE.MathUtils.clamp(deltaYaw, -maxYawOffset, maxYawOffset);
+    this.yaw = ev.anchorYaw + deltaYaw;
+    const maxPitchOffset = 0.42; // ~24 degrees up/down
+    this.pitch = THREE.MathUtils.clamp(
+      this.pitch,
+      Math.max(-1.32, ev.anchorPitch - maxPitchOffset),
+      Math.min(1.32, ev.anchorPitch + maxPitchOffset)
+    );
+  }
+
   private handleMouseMove = (e: MouseEvent): void => {
     if (!this.isPlaying || this.isPaused || this.prologueActive || this.lockerAnim) return;
 
@@ -785,6 +826,7 @@ export class GameEngine {
       this.yaw -= e.movementX * sens;
       this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * sens, -1.32, 1.32);
       this.clampLookInLocker();
+      this.clampLookDuringElizabethVoice();
     } else if (this.draggingLook) {
       const dx = e.clientX - this.lastPointerX;
       const dy = e.clientY - this.lastPointerY;
@@ -793,6 +835,7 @@ export class GameEngine {
       this.yaw -= dx * sens * 1.15;
       this.pitch = THREE.MathUtils.clamp(this.pitch - dy * sens * 1.15, -1.32, 1.32);
       this.clampLookInLocker();
+      this.clampLookDuringElizabethVoice();
     }
   };
 
@@ -828,7 +871,10 @@ export class GameEngine {
 
     if (e.code === 'KeyE') {
       e.preventDefault();
-      this.triggerPrimaryInteract();
+      if (!e.repeat) {
+        this.setInteractHold(true);
+        this.triggerPrimaryInteract();
+      }
     } else if (e.code === 'KeyC' || e.code === 'ControlLeft') {
       e.preventDefault();
       this.toggleCrouch();
@@ -859,7 +905,23 @@ export class GameEngine {
 
   private handleKeyUp = (e: KeyboardEvent): void => {
     this.keys.delete(e.code);
+    if (e.code === 'KeyE') {
+      this.setInteractHold(false);
+    }
   };
+
+  public setInteractHold(active: boolean): void {
+    if (!active) {
+      this.interactHoldActive = false;
+      this.crankHoldProgress = 0;
+      return;
+    }
+    if (!this.isPlaying || this.isPaused || this.prologueActive || this.lockerAnim) {
+      this.interactHoldActive = false;
+      return;
+    }
+    this.interactHoldActive = true;
+  }
 
   public setTouchMove(moveRight: number, moveForward: number, sprinting: boolean): void {
     this.touchMoveR = THREE.MathUtils.clamp(moveRight, -1, 1);
@@ -873,6 +935,7 @@ export class GameEngine {
     this.yaw -= dx * sens;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * sens, -1.32, 1.32);
     this.clampLookInLocker();
+    this.clampLookDuringElizabethVoice();
   }
 
   public toggleFlashlight(): void {
@@ -1237,6 +1300,10 @@ export class GameEngine {
     locker.interactable.subLabel = 'Exit Locker';
     this.hoveredInteractable = null;
 
+    this.lastUsedHideSpotKey = locker.id;
+    this.lastUsedHideSpotPos = { x: locker.exitPos.x, z: locker.exitPos.z };
+    this.hideSpotUses.set(locker.id, (this.hideSpotUses.get(locker.id) ?? 0) + 1);
+
     const thresh = this.findSafeLockerThreshold(locker);
     const baseFloor = this.computeFloorYAt(locker.insidePos.x, locker.insidePos.z);
     this.lockerAnim = {
@@ -1314,7 +1381,7 @@ export class GameEngine {
       threshZ: thresh.z,
       endX: thresh.x,
       endZ: thresh.z,
-      endY: floorY + 1.65,
+      endY: floorY + GameEngine.STANDING_EYE_HEIGHT,
       endYaw: locker.exitYaw,
       doorCloseTriggered: false,
     };
@@ -1325,7 +1392,7 @@ export class GameEngine {
   }
 
   public triggerPrimaryInteract(): void {
-    if (!this.isPlaying || this.isPaused || this.lockerAnim) return;
+    if (!this.isPlaying || this.isPaused || this.tipPaused || this.lockerAnim) return;
     this.audio.resume();
     if (this.prologueActive) {
       this.skipPrologue(false);
@@ -1428,46 +1495,56 @@ export class GameEngine {
   }
 
   private stopPrologueVoice(): void {
-    try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    } catch {
-      // ignore speech cancellation errors
-    }
+    this.audio.stopVoice('blake_entry2', 0.18);
   }
 
   private playEntry2VoiceOver(): void {
-    this.stopPrologueVoice();
-    try {
-      if (
-        typeof window !== 'undefined' &&
-        'speechSynthesis' in window &&
-        typeof SpeechSynthesisUtterance !== 'undefined'
-      ) {
-        const utterance = new SpeechSynthesisUtterance(ENTRY_2_VO_TEXT);
-        utterance.rate = 0.94;
-        utterance.pitch = 0.9;
-        utterance.volume = Math.min(1, Math.max(0.15, this.settings.masterVolume));
-        utterance.onend = () => {
-          if (this.prologueActive) {
-            this.skipPrologue(false);
-          }
-        };
-        window.speechSynthesis.speak(utterance);
-      }
-    } catch {
-      // fallback timer in tick() completes prologue cleanly
-    }
+    this.audio.playVoice('blake_entry2', {
+      volume: 1.0,
+      fadeInSec: 0.05,
+      onEnded: () => {
+        if (this.prologueActive) {
+          this.skipPrologue(false);
+        }
+      },
+    });
+  }
+
+  private openMajorTip(tip: OnboardingTipData): void {
+    this.customOnboardingTip = { ...tip, isMajor: true };
+    this.tipPaused = true;
+    this.interactHoldActive = false;
+    this.playerSprinting = false;
+    this.exitPointerLock();
+    this.needsPausedRender = true;
+    this.emitHud();
   }
 
   public dismissOnboardingTip(): void {
+    const wasTipPaused = this.tipPaused;
+    this.customOnboardingTip = null;
+    this.tipPaused = false;
     this.onboardingStep = -1;
     this.onboardingStepTimer = 0;
+    this.needsPausedRender = true;
+    if (wasTipPaused && !this.isPaused && this.isPlaying) {
+      this.requestPointerLock();
+    }
     this.emitHud();
   }
 
   public nextOnboardingTip(): void {
+    if (this.customOnboardingTip) {
+      const wasTipPaused = this.tipPaused;
+      this.customOnboardingTip = null;
+      this.tipPaused = false;
+      this.needsPausedRender = true;
+      if (wasTipPaused && !this.isPaused && this.isPlaying) {
+        this.requestPointerLock();
+      }
+      this.emitHud();
+      return;
+    }
     if (this.onboardingStep < 0) return;
     if (this.onboardingStep >= 2) {
       this.onboardingStep = -1;
@@ -1622,7 +1699,7 @@ export class GameEngine {
         : 'Auxiliary Diesel Generator [OFFLINE]';
       genItem.subLabel = powerReady
         ? 'Unstable Backup Power Active — Wall Switches Enabled'
-        : 'Pull Crank Lever to Restore Emergency Building Power';
+        : `Hold Interact to Crank Starter (${this.generatorCranks}/3)`;
       const pilotMat = genItem.mesh.userData.pilotMat as THREE.MeshBasicMaterial | undefined;
       if (pilotMat) {
         pilotMat.color.setHex(powerReady ? 0x34d399 : 0x7f1d1d);
@@ -1704,6 +1781,15 @@ export class GameEngine {
       secSafe.subLabel = secSafeReady
         ? 'Code 3814 Verified — Ward 01 Male Key Claimed'
         : 'Enter 4-digit code for Ward 01 Male Key';
+    }
+
+    if (zone.loungeLocker4) {
+      const keyTaken = this.collectedPickups.has('pickup_lounge_utility_key');
+      zone.loungeLocker4.keyMesh.visible = !keyTaken;
+      if (keyTaken || this.openedCupboards.has('lounge_locker_4')) {
+        zone.loungeLocker4.isOpen = true;
+        zone.loungeLocker4.targetAngle = 1.85;
+      }
     }
   }
 
@@ -1887,6 +1973,48 @@ export class GameEngine {
     this.manualCutTear = 0.22;
     this.audio.playUiSound('haunt_vanish');
     this.showWhisper('Surgeon banished into dormancy.', 2.8);
+    this.emitHud();
+  }
+
+  public directorBringToElizabeth(): void {
+    if (!this.directorsPass || !this.isPlaying) return;
+    this.audio.resume();
+    this.prologueActive = false;
+    this.prologueCaption = null;
+    this.zoneTransition = null;
+    this.elevatorRide = null;
+    this.exitHideLocker(true);
+    this.isCrouching = false;
+    this.crouchBlend = 0;
+    this.lockerSlitsBlend = 0;
+    this.disposeWard1ElizabethEvent(false);
+
+    this.firstFloorReturnPos.set(-15.95, 1.65, 5.2);
+    this.firstFloorReturnYaw = -Math.PI / 2;
+    if (this.zoneId !== 'ward_01') {
+      this.loadZone('ward_01', false);
+    }
+
+    // Stand west of the far-end desk (8.8, 3.6) facing east (+X) so Elizabeth spawns in the open aisle behind the player
+    this.playerPos.set(7.4, GameEngine.STANDING_EYE_HEIGHT, 3.6);
+    this.yaw = -Math.PI / 2;
+    this.pitch = 0;
+    if (this.currentZone) {
+      this.surgeonDirector.resetToSafeDistance(this.currentZone, this.playerPos, this.settings.difficulty);
+      this.hauntPhase = this.surgeonDirector.getHauntPhase();
+      this.hauntWarningText = this.surgeonDirector.getWarningText();
+      this.surgeonProximity = this.surgeonDirector.getProximityTo(this.playerPos);
+      this.lastSurgeonOnCeiling = this.surgeonDirector.isOnCeilingNow();
+    }
+    this.camera.position.copy(this.playerPos);
+    this.camera.rotation.set(this.pitch, this.yaw, this.rollBank);
+    this.camera.updateMatrixWorld();
+
+    this.cutBanner = 'WARD 01 MALE // ELIZABETH';
+    this.cutBannerTimer = 1.8;
+    this.isPaused = false;
+    this.triggerWard1ElizabethSequence();
+    this.requestPointerLock();
     this.emitHud();
   }
 
@@ -2106,9 +2234,13 @@ export class GameEngine {
     this.loudNoiseTimer = 0;
     this.loudNoisePos = null;
     this.loungeEncounterPhase = 'idle';
+    this.loungeSofaSpawned = false;
     this.loungeGlitchBurst = 0;
     this.loungeGlitchCueCooldown = 0;
     this.loungeBlackoutElapsed = 0;
+    this.interactHoldActive = false;
+    this.crankHoldProgress = 0;
+    this.breathHeartbeatTimer = 0;
     this.disposeWard1ElizabethEvent(false);
     this.warningCueTimer = 0.8;
     this.warningFlashlightMult = 1.0;
@@ -2197,9 +2329,20 @@ export class GameEngine {
     this.notebookUnread = false;
     this.prologueDripTriggered = false;
     this.loungeEncounterPhase = 'idle';
+    this.loungeSofaSpawned = false;
     this.loungeGlitchBurst = 0;
     this.loungeGlitchCueCooldown = 0;
     this.loungeBlackoutElapsed = 0;
+    this.generatorCranks = 0;
+    this.interactHoldActive = false;
+    this.crankHoldProgress = 0;
+    this.lastCrankCompleteTime = -10;
+    this.breathHeartbeatTimer = 0;
+    this.hideSpotUses.clear();
+    this.lastUsedHideSpotKey = null;
+    this.lastUsedHideSpotPos = null;
+    this.customOnboardingTip = null;
+    this.tipPaused = false;
     this.disposeWard1ElizabethEvent(false);
     this.warningCueTimer = 0.8;
     this.warningFlashlightMult = 1.0;
@@ -2350,15 +2493,29 @@ export class GameEngine {
       if (save.directorsPass) {
         this.directorsPass = true;
       }
-      this.surgeonHuntUnlocked = Boolean(
-        save.surgeonHuntUnlocked ||
-          save.collectedDiaryIds?.includes(LOUNGE_SURGEON_ENTRY_ID) ||
-          this.directorsPass
-      );
+      this.surgeonHuntUnlocked = Boolean(save.surgeonHuntUnlocked || this.directorsPass);
+      this.generatorCranks = Math.max(0, Math.min(3, save.generatorCranks ?? (this.generatorOn ? 3 : 0)));
+      this.interactHoldActive = false;
+      this.crankHoldProgress = 0;
+      this.lastCrankCompleteTime = -10;
+      this.breathHeartbeatTimer = 0;
+      this.hideSpotUses.clear();
+      if (save.hideSpotUses && typeof save.hideSpotUses === 'object') {
+        for (const [key, val] of Object.entries(save.hideSpotUses)) {
+          if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+            this.hideSpotUses.set(key, Math.floor(val));
+          }
+        }
+      }
+      this.lastUsedHideSpotKey = null;
+      this.lastUsedHideSpotPos = null;
+      this.customOnboardingTip = null;
+      this.tipPaused = false;
       this.firstFloorPowerCut = Boolean(
         save.firstFloorPowerCut && !this.generatorOn && !this.directorsPass
       );
       this.loungeEncounterPhase = 'idle';
+      this.loungeSofaSpawned = false;
       this.loungeGlitchBurst = 0;
       this.loungeGlitchCueCooldown = 0;
       this.loungeBlackoutElapsed = 0;
@@ -2511,6 +2668,8 @@ export class GameEngine {
     this.chapterCard = null;
     this.chapterCardTimer = 0;
     this.onboardingStep = -1;
+    this.customOnboardingTip = null;
+    this.tipPaused = false;
     this.hasCrucifix = false;
     this.crucifixHeld = false;
     this.crucifixCooldown = 0;
@@ -2527,9 +2686,18 @@ export class GameEngine {
     this.surgeonHuntUnlocked = false;
     this.firstFloorPowerCut = false;
     this.loungeEncounterPhase = 'idle';
+    this.loungeSofaSpawned = false;
     this.loungeGlitchBurst = 0;
     this.loungeGlitchCueCooldown = 0;
     this.loungeBlackoutElapsed = 0;
+    this.generatorCranks = 0;
+    this.interactHoldActive = false;
+    this.crankHoldProgress = 0;
+    this.lastCrankCompleteTime = -10;
+    this.breathHeartbeatTimer = 0;
+    this.hideSpotUses.clear();
+    this.lastUsedHideSpotKey = null;
+    this.lastUsedHideSpotPos = null;
     this.warningCueTimer = 0.8;
     this.warningFlashlightMult = 1.0;
     this.directorSurgeonChase = false;
@@ -2607,7 +2775,7 @@ export class GameEngine {
         }
         this.syncCurrentZoneState();
         this.showWhisper(
-          'Main Relay energized! Restricted Forensic Wing Double Door (pair with Key), Autopsy Keypad & Forensic Spine powered.'
+          'Main Relay energized! Restricted Forensic Wing and Doctors Lounge Double Door (pair with Key), Autopsy Keypad & Forensic Spine powered.'
         );
         this.saveCheckpoint();
         this.emitHud();
@@ -2809,6 +2977,44 @@ export class GameEngine {
       legacyLoungeKey.hitBox.layers.disableAll();
     }
 
+    const legacyWard2Key = zone.interactables.find((i) => i.id === 'pickup_ward02_key');
+    if (legacyWard2Key) {
+      legacyWard2Key.collected = true;
+      legacyWard2Key.mesh.visible = false;
+      legacyWard2Key.hitBox.layers.disableAll();
+    }
+
+    const inpatientDoor = zone.interactables.find((i) => i.id === 'door_inpatient_enter');
+    if (inpatientDoor) {
+      const inpatientOpen =
+        this.sequence1Flags.has('part1e_inpatient_unlocked') || this.directorsPass;
+      inpatientDoor.subLabel = inpatientOpen
+        ? 'Enter Patient Wing'
+        : 'Locked — Restore Utility Plant Power First';
+    }
+
+    const loungeLockerCoords: Array<[string, string, [number, number, number]]> = [
+      ['lounge_locker_1', 'Locker #1', [5.08, 1.05, -15.15]],
+      ['lounge_locker_2', 'Locker #2', [5.08, 1.05, -14.59]],
+      ['lounge_locker_3', 'Locker #3', [5.08, 1.05, -14.03]],
+      ['lounge_locker_4', 'Locker #4', [5.08, 1.05, -13.47]],
+    ];
+    for (const [id, label, pos] of loungeLockerCoords) {
+      const isUtilityLocker = id === 'lounge_locker_4';
+      const searched = isUtilityLocker
+        ? this.collectedPickups.has('pickup_lounge_utility_key')
+        : this.openedCupboards.has(id);
+      addRuntimeInteractable(
+        id,
+        'lounge_locker',
+        label,
+        pos,
+        [0.38, 1.75, 0.52],
+        searched ? (isUtilityLocker ? 'Already Searched' : 'Empty') : 'Open Locker',
+        id
+      );
+    }
+
     const ward1Door = zone.interactables.find((i) => i.id === 'door_ward1_enter');
     if (ward1Door) {
       const ward1Open =
@@ -2932,6 +3138,7 @@ export class GameEngine {
 
   private applyPart1CWard1Bindings(zone: BuiltZone): void {
     void loadModelTemplate(ELIZABETH_MODEL_URL, DEFAULT_ELIZABETH_OPTIONS);
+    void this.audio.preloadVoice('elizabeth_ward1');
 
     const addWardRuntimeInteractable = (
       id: string,
@@ -3170,6 +3377,8 @@ export class GameEngine {
       openedCupboards: Array.from(this.openedCupboards),
       surgeonHuntUnlocked: this.surgeonHuntUnlocked,
       firstFloorPowerCut: this.firstFloorPowerCut,
+      hideSpotUses: Object.fromEntries(this.hideSpotUses.entries()),
+      generatorCranks: this.generatorCranks,
     };
     try {
       localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(data));
@@ -3186,12 +3395,6 @@ export class GameEngine {
 
   public onPaperInspectClosed(entryId: string): void {
     if (!this.isPlaying) return;
-    if (entryId === LOUNGE_SURGEON_ENTRY_ID && !this.surgeonHuntUnlocked && !this.directorsPass) {
-      this.triggerLoungeBlackoutSequence();
-      this.saveCheckpoint();
-      this.emitHud();
-      return;
-    }
     if (entryId === SEQ1_NOTE_IDS.WARD1_SLIP && !this.sequence1Flags.has('ward1_scare_played')) {
       this.sequence1Flags.add('ward1_scare_played');
       this.audio.playSpatialCue('surgeon_door_check', { x: -12.5, y: 1.4, z: 0 }, 0.85);
@@ -3242,12 +3445,6 @@ export class GameEngine {
         return;
       }
 
-      if (entryId === LOUNGE_SURGEON_ENTRY_ID) {
-        this.triggerLoungeBlackoutSequence();
-        this.saveCheckpoint();
-        this.emitHud();
-        return;
-      }
       this.setPaused(true);
       this.callbacks.onOpenModal({
         type: 'diary',
@@ -3323,53 +3520,82 @@ export class GameEngine {
       return;
     }
 
+    if (item.kind === 'lounge_locker') {
+      this.audio.playUiSound('locker_creak');
+      this.triggerNoiseSpike(78, item.hitBox.position);
+      this.triggerHaptic(20);
+      if (item.id === 'lounge_locker_4') {
+        const l4 = this.currentZone?.loungeLocker4;
+        if (l4 && !l4.isOpen) {
+          l4.isOpen = true;
+          l4.targetAngle = 1.85;
+        }
+        if (!this.collectedPickups.has('pickup_lounge_utility_key')) {
+          this.collectedPickups.add('pickup_lounge_utility_key');
+          this.collectedDiaryIds.add(PART1D_NOTE_IDS.UTILITY_KEY_ITEM);
+          this.inventoryKeys.add('key_utility_plant');
+          this.inventoryKeys.add(PART1D_NOTE_IDS.UTILITY_KEY_ITEM);
+          this.openedCupboards.add(item.id);
+          item.subLabel = 'Already Searched';
+          this.notebookUnread = true;
+          if (l4) {
+            l4.isOpen = true;
+            l4.targetAngle = 1.85;
+            l4.keyMesh.visible = false;
+          }
+          this.syncCurrentZoneState();
+          this.audio.playUiSound('unlock');
+          this.audio.playSpatialCue('sofa_thud', { x: -3.26, y: 0.45, z: -14.85 }, 0.88);
+          if (this.currentZone && this.currentZone.zoneId === 'first_floor' && !this.surgeonHuntUnlocked) {
+            this.loungeEncounterPhase = 'awaiting_turn';
+            this.loungeSofaSpawned = true;
+            this.loungeWakeOrigin.set(this.playerPos.x, this.playerPos.z);
+            this.loungeBlackoutElapsed = 0;
+            this.surgeonDirector.startLoungeSofaSequence(
+              this.currentZone,
+              this.scene,
+              -3.26,
+              -14.85,
+              Math.PI / 2
+            );
+            this.hauntPhase = this.surgeonDirector.getHauntPhase();
+            try {
+              this.renderer.compile(this.scene, this.camera);
+            } catch {
+              // ignore compile errors on restricted WebGL contexts
+            }
+          }
+          this.openMajorTip({
+            stepLabel: 'TIP — STAYING HIDDEN',
+            title: 'Tap Flashlight OFF & Use Night Vision',
+            detail: PART1D_STEALTH_TIP,
+          });
+          this.saveCheckpoint();
+          this.emitHud();
+        } else {
+          this.showWhisper('Locker #4 is empty — you already retrieved the Utility Plant key.', 3.2);
+        }
+        return;
+      }
+
+      this.openedCupboards.add(item.id);
+      item.subLabel = 'Empty';
+      this.showWhisper(`${item.label} is empty—only rusted hangers and dust.`, 3.2);
+      this.saveCheckpoint();
+      this.emitHud();
+      return;
+    }
+
     if (item.kind === 'generator') {
       if (this.generatorOn || this.directorsPass) {
         this.audio.playUiSound('click');
         this.showWhisper('Auxiliary Diesel Generator is already running (building power unstable).');
         return;
       }
-      this.generatorOn = true;
-      this.firstFloorPowerCut = false;
-      this.activeLightSwitches.add('circuit_generator');
-      this.activeLightSwitches.add('circuit_lobby');
-      this.manuallyOffCircuits.delete('circuit_generator');
-      this.manuallyOffCircuits.delete('circuit_lobby');
-      this.audio.playUiSound('alarm_klaxon');
-      this.triggerNoiseSpike(88, item.mesh.position);
-      this.triggerHaptic([35, 25, 55]);
-      if (this.currentZone) {
-        for (const em of this.currentZone.blackoutEmissives) {
-          em.mat.emissiveIntensity = em.litIntensity;
-        }
-        for (const sw of this.currentZone.lightSwitches) {
-          if (sw.circuitId === 'circuit_lobby' || sw.circuitId === 'circuit_generator') {
-            sw.isOn = true;
-            sw.leverPivot.rotation.x = 0.55;
-            sw.indicatorMat.color.setHex(0xf5ecd5);
-            sw.interactable.subLabel = 'Turn Lights OFF';
-          } else if (!sw.requiresBreakerId || this.solvedPuzzles.has(sw.requiresBreakerId)) {
-            sw.indicatorMat.color.setHex(0x3b2220);
-          }
-        }
-        for (const fl of this.currentZone.flickerLights) {
-          if (
-            !fl.permanentlyDead &&
-            (fl.circuitId === 'circuit_generator' || fl.circuitId === 'circuit_lobby' || !fl.circuitId)
-          ) {
-            fl.active = true;
-            fl.cutoutTimer = 0;
-            if (fl.flickerMode === 'fluorescent') {
-              fl.restrikeTimer = 0.25 + Math.random() * 0.55;
-            }
-          }
-        }
+      if (this.elapsed - this.lastCrankCompleteTime < 0.85) {
+        return;
       }
-      this.syncCurrentZoneState();
-      this.showWhisper(
-        'Backup Generator cranked! Lobby & corridor power restored — circuits are erratic and burnt bulbs remain dead.'
-      );
-      this.saveCheckpoint();
+      this.showWhisper(`Hold Interact to crank diesel starter (${this.generatorCranks}/3).`, 3.2);
       this.emitHud();
       return;
     }
@@ -3873,9 +4099,9 @@ export class GameEngine {
         pos: [10.4, 1.65, -1.8],
         yaw: Math.PI / 2,
         doorId: 'sliding_service_elevator_1f',
-        banner: 'FORENSIC WING // AIRLOCK FREIGHT LIFT',
-        whisper: 'Arrived at Floor 1F Forensic Wing Airlock.',
-        label: 'Floor 1F (Forensic Airlock)',
+        banner: 'FORENSIC WING & DOCTORS LOUNGE // AIRLOCK FREIGHT LIFT',
+        whisper: 'Arrived at Floor 1F Forensic Wing and Doctors Lounge Airlock.',
+        label: 'Floor 1F (Forensic & Lounge)',
         triggerChapter: false,
       },
       second_floor: {
@@ -4015,6 +4241,20 @@ export class GameEngine {
     };
     const pairedPortal = inpatientPortals[item.id];
     if (pairedPortal) {
+      if (
+        item.id === 'door_inpatient_enter' &&
+        !this.sequence1Flags.has('part1e_inpatient_unlocked') &&
+        !this.directorsPass
+      ) {
+        this.audio.playUiSound('locked');
+        this.triggerHaptic([22, 18, 22]);
+        this.showWhisper(
+          'Locked — restore power at the Utility Plant to release the magnetic bolt.',
+          4.4
+        );
+        this.emitHud();
+        return;
+      }
       this.audio.playUiSound('click');
       this.beginZoneTransition(
         pairedPortal.zone,
@@ -4112,8 +4352,8 @@ export class GameEngine {
         'forensic_wing',
         new THREE.Vector3(0, 1.65, -2.0),
         0,
-        'FORENSIC WING // STANDALONE PAVILION',
-        'Entered the Standalone Diagnostic & Forensic Wing.',
+        'FORENSIC WING & DOCTORS LOUNGE // STANDALONE PAVILION',
+        'Entered the Standalone Diagnostic, Forensic Wing and Doctors Lounge.',
         true
       );
       return;
@@ -4203,8 +4443,8 @@ export class GameEngine {
         'forensic_wing',
         new THREE.Vector3(-3.6, 1.65, -43.25),
         -Math.PI / 2,
-        'FORENSIC WING // DETENTION VESTIBULE',
-        'Returned to Forensic Wing Detention Security Vestibule.'
+        'FORENSIC WING & DOCTORS LOUNGE // DETENTION VESTIBULE',
+        'Returned to Forensic Wing and Doctors Lounge Detention Security Vestibule.'
       );
       return;
     }
@@ -4684,7 +4924,7 @@ export class GameEngine {
   }
 
   private computeTargetEyeY(): number {
-    const eyeHeight = THREE.MathUtils.lerp(1.65, 0.45, this.crouchBlend);
+    const eyeHeight = THREE.MathUtils.lerp(GameEngine.STANDING_EYE_HEIGHT, 0.45, this.crouchBlend);
     return this.computeFloorYAt(this.playerPos.x, this.playerPos.z) + eyeHeight;
   }
 
@@ -4735,7 +4975,7 @@ export class GameEngine {
   }
 
   private isDoorVerticallyRelevant(door: SwingingDoor): boolean {
-    const feetY = this.playerPos.y - 1.65;
+    const feetY = this.playerPos.y - GameEngine.STANDING_EYE_HEIGHT;
     return feetY >= door.baseY - 0.5 && feetY <= door.baseY + door.height;
   }
 
@@ -4959,6 +5199,21 @@ export class GameEngine {
   private updatePlayer(dt: number): void {
     const zone = this.currentZone;
     if (!zone) return;
+
+    if (this.ward1ElizabethEvent?.phase === 'playing_voice') {
+      this.playerSprinting = false;
+      this.stamina = Math.min(100, this.stamina + dt * 26);
+      if (this.sprintExhausted && this.stamina >= 28) {
+        this.sprintExhausted = false;
+      }
+      this.clampLookDuringElizabethVoice();
+      this.updateStealthAndNoise(dt, false, false, false);
+      const targetEyeY = this.computeTargetEyeY();
+      this.playerPos.y = THREE.MathUtils.damp(this.playerPos.y, targetEyeY, 12, dt);
+      this.sprintFovOffset = THREE.MathUtils.damp(this.sprintFovOffset, 0, 8, dt);
+      this.rollBank = THREE.MathUtils.damp(this.rollBank, 0, 10, dt);
+      return;
+    }
 
     if (this.lockerAnim) {
       const anim = this.lockerAnim;
@@ -5188,6 +5443,10 @@ export class GameEngine {
 
     const underCoverNow = this.isUnderCrawlCover();
     if (underCoverNow && !this.wasUnderCrawlCover) {
+      const spotKey = `cover_${Math.round(this.playerPos.x)}_${Math.round(this.playerPos.z)}`;
+      this.lastUsedHideSpotKey = spotKey;
+      this.lastUsedHideSpotPos = { x: this.playerPos.x, z: this.playerPos.z };
+      this.hideSpotUses.set(spotKey, (this.hideSpotUses.get(spotKey) ?? 0) + 1);
       this.hideSpotCompromised = this.surgeonDirector.isPlayerCurrentlySpotted();
       if (this.hideSpotCompromised) {
         this.showWhisper('The Surgeon saw you duck under cover!', 3.0);
@@ -5208,7 +5467,7 @@ export class GameEngine {
         const surface = this.resolveFloorSurface(this.playerPos.x, this.playerPos.z);
         this.audio.playFootstep(
           surface,
-          { x: this.playerPos.x, y: this.playerPos.y - 1.65, z: this.playerPos.z },
+          { x: this.playerPos.x, y: this.playerPos.y - GameEngine.STANDING_EYE_HEIGHT, z: this.playerPos.z },
           wantSprint ? 0.36 : this.isCrouching ? 0.08 : 0.22
         );
       }
@@ -5217,7 +5476,7 @@ export class GameEngine {
       movedDist > 0.0005 ? Math.sin(this.bobPhase) * (wantSprint ? 0.048 : this.isCrouching ? 0.016 : 0.028) : 0;
     this.playerPos.y = THREE.MathUtils.damp(this.playerPos.y, targetEyeY + bobOffset, 12, dt);
 
-    const targetFovOff = wantSprint && !this.isRawVisualsActive() ? 5.5 : 0;
+    const targetFovOff = wantSprint && !this.isRawVisualsActive() ? 3.5 : 0;
     this.sprintFovOffset = THREE.MathUtils.damp(this.sprintFovOffset, targetFovOff, 8, dt);
 
     let yawDiff = this.yaw - this.prevYawForBank;
@@ -5256,12 +5515,19 @@ export class GameEngine {
 
       if (this.isHoldingBreath) {
         this.breathHoldDuration += dt;
+        this.breathHeartbeatTimer -= dt;
+        if (this.breathHeartbeatTimer <= 0) {
+          this.breathHeartbeatTimer = 0.68;
+          this.audio.playHeartbeat(surgeonThreat ? 0.85 : 0.45);
+          this.triggerHaptic(10);
+        }
         this.heavyBreathingTimer = Math.max(0, this.heavyBreathingTimer - dt * 2.5);
         this.breathMeter = Math.max(0, this.breathMeter - dt * 16);
         this.breathStabilized = this.breathHoldDuration >= 1.1 && this.heavyBreathingTimer <= 0.1;
         if (this.breathMeter <= 0) {
           this.isHoldingBreath = false;
           this.breathHoldDuration = 0;
+          this.breathHeartbeatTimer = 0;
           this.heavyBreathingTimer = 2.6;
           this.audio.playUiSound('breath_gasp');
           this.triggerNoiseSpike(80, this.playerPos);
@@ -5272,12 +5538,14 @@ export class GameEngine {
           }
         }
       } else {
+        this.breathHeartbeatTimer = 0;
         this.breathMeter = Math.min(100, this.breathMeter + dt * 24);
         this.breathStabilized = this.heavyBreathingTimer <= 0.05;
       }
     } else {
       this.isHoldingBreath = false;
       this.breathHoldDuration = 0;
+      this.breathHeartbeatTimer = 0;
       this.breathMeter = Math.min(100, this.breathMeter + dt * 28);
       this.breathStabilized = this.heavyBreathingTimer <= 0.05;
     }
@@ -5348,8 +5616,8 @@ export class GameEngine {
 
     this.zoomLevel = THREE.MathUtils.damp(this.zoomLevel, this.targetZoom, 10, dt);
     const aspect = this.camera.aspect || 1;
-    const portraitPad = aspect < 0.85 ? 8 : 0;
-    const baseFov = (68 + portraitPad) / this.zoomLevel + this.sprintFovOffset;
+    const portraitPad = aspect < 0.85 ? 6 : 0;
+    const baseFov = (GameEngine.BASE_FOV + portraitPad) / this.zoomLevel + this.sprintFovOffset;
     if (Math.abs(this.camera.fov - baseFov) > 0.05) {
       this.camera.fov = baseFov;
       this.camera.updateProjectionMatrix();
@@ -5461,6 +5729,12 @@ export class GameEngine {
         !animatingThisLocker &&
         Math.abs(locker.currentAngle) < 0.35
       );
+    }
+
+    if (zone.loungeLocker4) {
+      const l4 = zone.loungeLocker4;
+      l4.currentAngle = THREE.MathUtils.damp(l4.currentAngle, l4.targetAngle, 7.5, dt);
+      l4.doorPivot.rotation.y = l4.currentAngle;
     }
 
     for (const cup of zone.cupboards) {
@@ -6113,10 +6387,8 @@ export class GameEngine {
     }
 
     if (this.hauntPhase === 'warning') {
-      const surge =
-        Math.sin(this.elapsed * 19.0) * 0.55 + Math.cos(this.elapsed * 37.0) * 0.45;
-      const targetDip = surge > 0.45 ? 0.52 : surge < -0.5 ? 0.78 : 1.0;
-      this.warningFlashlightMult = THREE.MathUtils.damp(this.warningFlashlightMult, targetDip, 18, dt);
+      // Flashlight stays 100% under player control (never auto-dim or auto-cut)
+      this.warningFlashlightMult = 1.0;
 
       this.warningCueTimer -= dt;
       if (this.warningCueTimer <= 0) {
@@ -6139,7 +6411,7 @@ export class GameEngine {
       }
     } else {
       this.warningCueTimer = 0.8;
-      this.warningFlashlightMult = THREE.MathUtils.damp(this.warningFlashlightMult, 1.0, 12, dt);
+      this.warningFlashlightMult = 1.0;
     }
 
     if (
@@ -6209,6 +6481,9 @@ export class GameEngine {
   }
 
   private getOnboardingTip(): OnboardingTipData | null {
+    if (this.customOnboardingTip) {
+      return this.customOnboardingTip;
+    }
     if (this.onboardingStep === 0) {
       return {
         stepLabel: 'GUIDE 1/3',
@@ -6334,7 +6609,11 @@ export class GameEngine {
             break;
           }
         } else if (k === 'onboardingTip') {
-          if ((prev.onboardingTip?.stepLabel ?? null) !== (nextSnapshot.onboardingTip?.stepLabel ?? null)) {
+          if (
+            (prev.onboardingTip?.stepLabel ?? null) !== (nextSnapshot.onboardingTip?.stepLabel ?? null) ||
+            (prev.onboardingTip?.title ?? null) !== (nextSnapshot.onboardingTip?.title ?? null) ||
+            (prev.onboardingTip?.detail ?? null) !== (nextSnapshot.onboardingTip?.detail ?? null)
+          ) {
             changed = true;
             break;
           }
@@ -6380,6 +6659,22 @@ export class GameEngine {
 
   private handleSurgeonAttackHit(): void {
     if (this.damageInvulnTimer > 0 || this.playerHits >= this.maxPlayerHits) return;
+    if (this.activeHideLocker) {
+      const rippedLocker = this.activeHideLocker;
+      this.activeHideLocker = null;
+      this.hideSpotCompromised = false;
+      this.lockerAnim = null;
+      this.lockerSlitsBlend = 0;
+      this.isHoldingBreath = false;
+      this.breathHoldDuration = 0;
+      rippedLocker.occupied = false;
+      rippedLocker.doorMesh.visible = true;
+      rippedLocker.targetAngle = 1.82;
+      rippedLocker.currentAngle = Math.max(rippedLocker.currentAngle, 1.1);
+      rippedLocker.interactable.subLabel = 'Hide Inside Locker';
+      const thresh = this.findSafeLockerThreshold(rippedLocker);
+      this.playerPos.set(thresh.x, this.computeFloorYAt(thresh.x, thresh.z) + GameEngine.STANDING_EYE_HEIGHT, thresh.z);
+    }
     if (this.directorsPass) {
       this.bloodVignette = 0.88;
       this.damageInvulnTimer = 2.6;
@@ -6437,6 +6732,20 @@ export class GameEngine {
       'surgeon_door_open',
       { x: enemyPos.x, y: 1.4, z: enemyPos.z },
       0.92
+    );
+  }
+
+  private forceOpenLockerBySurgeon(lockerId: string, enemyPos: THREE.Vector3): void {
+    const locker = this.currentZone?.hideLockers.find((l) => l.id === lockerId);
+    if (!locker) return;
+    locker.doorMesh.visible = true;
+    locker.targetAngle = 1.82;
+    this.manualCutTear = Math.max(this.manualCutTear, 0.35);
+    this.audio.playUiSound('locker_creak');
+    this.audio.playSpatialCue(
+      'surgeon_door_open',
+      { x: enemyPos.x, y: 1.35, z: enemyPos.z },
+      0.95
     );
   }
 
@@ -6541,17 +6850,37 @@ export class GameEngine {
       const zone = this.currentZone;
       if (!zone || zone.zoneId !== 'first_floor') {
         this.loungeEncounterPhase = 'idle';
+        this.loungeSofaSpawned = false;
         return;
       }
       this.loungeBlackoutElapsed += dt;
+
+      if (!this.loungeSofaSpawned) {
+        const dxDoor = 0.8 - this.playerPos.x;
+        const dzDoor = -10.5 - this.playerPos.z;
+        const distDoor = Math.hypot(dxDoor, dzDoor) || 1;
+        this.camera.getWorldDirection(_forwardVec);
+        const hLen = Math.hypot(_forwardVec.x, _forwardVec.z) || 1;
+        const dotDoor = (_forwardVec.x * dxDoor + _forwardVec.z * dzDoor) / (hLen * distDoor);
+        if (dotDoor >= 0.45 && this.playerPos.z <= -10.2) {
+          this.loungeSofaSpawned = true;
+          this.loungeWakeOrigin.set(this.playerPos.x, this.playerPos.z);
+          this.loungeBlackoutElapsed = 0;
+          this.surgeonDirector.startLoungeSofaSequence(zone, this.scene, -3.26, -14.85, Math.PI / 2);
+          this.hauntPhase = this.surgeonDirector.getHauntPhase();
+          this.emitHud();
+        }
+        return;
+      }
+
       const walkedDist = Math.hypot(
         this.playerPos.x - this.loungeWakeOrigin.x,
         this.playerPos.z - this.loungeWakeOrigin.y
       );
 
       if (
-        this.loungeBlackoutElapsed >= 0.4 &&
-        (walkedDist >= 1.85 || this.playerPos.z > -10.2)
+        this.loungeBlackoutElapsed >= 0.25 &&
+        (walkedDist >= 1.5 || this.playerPos.z > -10.2)
       ) {
         this.loungeEncounterPhase = 'standing_up';
         this.loungeGlitchBurst = Math.max(this.loungeGlitchBurst, 0.72);
@@ -6559,8 +6888,11 @@ export class GameEngine {
         this.audio.playUiSound('surgeon_alert');
         this.audio.playSpatialCue('static_pop', { x: -3.26, y: 1.35, z: -14.85 }, 0.85);
         this.surgeonDirector.triggerLoungeStandUp(this.playerPos);
-        this.showWhisper('He is getting up — RUN OUT OF THE ROOM AND HIDE!', 5.2);
-        this.emitHud();
+        this.openMajorTip({
+          stepLabel: 'HIDE',
+          title: 'Stay Out of Sight',
+          detail: PART1D_HIDE_NOTICE,
+        });
       }
       return;
     }
@@ -6568,8 +6900,6 @@ export class GameEngine {
     if (this.loungeEncounterPhase === 'standing_up') {
       if (this.surgeonDirector.getLoungeSequencePhase() === 'none') {
         this.loungeEncounterPhase = 'active_chase';
-        this.surgeonHuntUnlocked = true;
-        this.surgeonDirector.setHuntUnlocked(true);
         this.saveCheckpoint();
         this.emitHud();
       }
@@ -6579,18 +6909,162 @@ export class GameEngine {
     if (this.loungeEncounterPhase === 'active_chase') {
       if (this.surgeonDirector.getHauntPhase() === 'dormant') {
         this.loungeEncounterPhase = 'idle';
-        this.showWhisper(
-          'He vanished for now — he will hunt again. Restart the East Utility Generator to restore 1F lights.',
-          5.6
-        );
+        this.loungeSofaSpawned = false;
+        this.surgeonHuntUnlocked = false;
+        this.surgeonDirector.setHuntUnlocked(false);
+        this.audio.updateAtmosphere(this.zoneId, 0.08, this.nightVisionOn);
+        this.collectedDiaryIds.add(PART1D_NOTE_IDS.LOUNGE_SURGEON_JOURNAL);
+        this.notebookUnread = true;
+        this.sequence1Flags.add('part1d_surgeon_resolved');
+        this.saveCheckpoint();
+        this.showWhisper('Unlock the Utility Plant and restore the generators.', 5.4);
         this.emitHud();
       }
     }
   }
 
+  // Part 1E Patient Wing unlock line is subtitle-only until a separate Blake recording is added.
+
+  private updateGeneratorCrank(dt: number): void {
+    const zone = this.currentZone;
+    if (!zone || this.generatorOn || this.directorsPass || !this.interactHoldActive) {
+      if (this.crankHoldProgress > 0) {
+        this.crankHoldProgress = 0;
+        const genItem = zone?.interactables.find((i) => i.id === 'gen_main');
+        if (genItem) {
+          genItem.subLabel = `Hold Interact to Crank Starter (${this.generatorCranks}/3)`;
+        }
+      }
+      return;
+    }
+
+    const genItem = this.hoveredInteractable;
+    if (!genItem || genItem.kind !== 'generator') {
+      this.crankHoldProgress = 0;
+      return;
+    }
+
+    this.crankHoldProgress += dt / 0.95;
+    const pct = Math.min(100, Math.round(this.crankHoldProgress * 100));
+    genItem.subLabel = `Cranking Starter (${this.generatorCranks}/3 · ${pct}%)...`;
+
+    if (this.crankHoldProgress < 1) {
+      return;
+    }
+
+    this.crankHoldProgress = 0;
+    this.interactHoldActive = false;
+    this.generatorCranks += 1;
+    this.lastCrankCompleteTime = this.elapsed;
+
+    if (this.generatorCranks < 3) {
+      this.audio.playUiSound('generator_crank');
+      const spikeDb = this.generatorCranks === 1 ? 82 : 85;
+      const haptic: number[] = this.generatorCranks === 1 ? [35, 20, 45] : [55, 25, 70];
+      this.triggerNoiseSpike(spikeDb, genItem.mesh.position);
+      this.triggerHaptic(haptic);
+      genItem.subLabel = `Hold Interact to Crank Starter (${this.generatorCranks}/3)`;
+      this.showWhisper(
+        `Crank ${this.generatorCranks}/3 complete — hold Interact again.`,
+        3.6
+      );
+      this.saveCheckpoint();
+      this.emitHud();
+      return;
+    }
+
+    // Crank 3: diesel generator catches and restores unstable interior power
+    this.audio.playUiSound('generator_roar');
+    this.triggerNoiseSpike(88, genItem.mesh.position);
+    this.triggerHaptic([85, 35, 130]);
+    this.generatorOn = true;
+    this.firstFloorPowerCut = false;
+    this.sequence1Flags.add('part1e_power_restored');
+    this.activeLightSwitches.add('circuit_generator');
+    this.activeLightSwitches.add('circuit_lobby');
+    this.manuallyOffCircuits.delete('circuit_generator');
+    this.manuallyOffCircuits.delete('circuit_lobby');
+
+    for (const em of zone.blackoutEmissives) {
+      em.mat.emissiveIntensity = em.litIntensity;
+    }
+    for (const sw of zone.lightSwitches) {
+      if (sw.circuitId === 'circuit_lobby' || sw.circuitId === 'circuit_generator') {
+        sw.isOn = true;
+        sw.leverPivot.rotation.x = 0.55;
+        sw.indicatorMat.color.setHex(0xf5ecd5);
+        sw.interactable.subLabel = 'Turn Lights OFF';
+      } else if (!sw.requiresBreakerId || this.solvedPuzzles.has(sw.requiresBreakerId)) {
+        sw.indicatorMat.color.setHex(0x3b2220);
+      }
+    }
+    for (const fl of zone.flickerLights) {
+      if (
+        !fl.permanentlyDead &&
+        !fl.isExterior &&
+        (fl.circuitId === 'circuit_generator' || fl.circuitId === 'circuit_lobby' || !fl.circuitId)
+      ) {
+        fl.active = true;
+        fl.unstableFlicker = true;
+        fl.cutoutTimer = 0;
+        if (fl.flickerMode === 'fluorescent') {
+          fl.restrikeTimer = 0.25 + Math.random() * 0.55;
+        }
+      }
+    }
+
+    this.collectedDiaryIds.add(PART1E_NOTE_IDS.POWER_GRID_JOURNAL);
+    this.notebookUnread = true;
+    this.surgeonHuntUnlocked = true;
+    this.surgeonDirector.setHuntUnlocked(true);
+    this.syncCurrentZoneState();
+    this.openMajorTip({
+      stepLabel: 'UNSTABLE GRID',
+      title: PART1E_GRID_WARNING_TITLE,
+      detail: PART1E_GRID_WARNING_BODY,
+    });
+    this.saveCheckpoint();
+  }
+
+  private updateUtilityExitTrigger(): void {
+    if (this.zoneId !== 'first_floor') return;
+    if (this.playerPos.x >= 20.0 && this.playerPos.z >= -4.8 && this.playerPos.z <= 2.4) {
+      this.sequence1Flags.add('entered_utility_plant');
+    }
+    if (
+      (this.generatorOn || this.directorsPass) &&
+      this.sequence1Flags.has('part1e_power_restored') &&
+      !this.sequence1Flags.has('part1e_inpatient_unlocked') &&
+      this.playerPos.x <= 19.3
+    ) {
+      this.sequence1Flags.add('part1e_inpatient_unlocked');
+      this.unlockedDoors.add('door_inpatient_enter');
+      const inpatientDoor = this.currentZone?.interactables.find(
+        (i) => i.id === 'door_inpatient_enter'
+      );
+      if (inpatientDoor) {
+        inpatientDoor.subLabel = 'Enter Patient Wing';
+      }
+      this.audio.playUiSound('mag_bolt_clunk');
+      this.triggerHaptic([40, 25, 65]);
+      this.showWhisper(PART1E_INPATIENT_VO, 11.0);
+      this.saveCheckpoint();
+      this.emitHud();
+    }
+  }
+
+  private releaseElizabethVoiceLock(): void {
+    const ev = this.ward1ElizabethEvent;
+    if (!ev || ev.phase !== 'playing_voice') return;
+    ev.phase = 'awaiting_look';
+    ev.voiceFailSafeTimer = 0;
+    this.emitHud();
+  }
+
   private disposeWard1ElizabethEvent(preserveJournalOnExit: boolean): void {
     const ev = this.ward1ElizabethEvent;
     if (!ev) return;
+    const wasPlayingVoice = ev.phase === 'playing_voice';
     if (preserveJournalOnExit && !this.collectedDiaryIds.has(PART1C_NOTE_IDS.WARD1_ELIZABETH_JOURNAL)) {
       this.collectedDiaryIds.add(PART1C_NOTE_IDS.WARD1_ELIZABETH_JOURNAL);
       this.notebookUnread = true;
@@ -6599,41 +7073,30 @@ export class GameEngine {
     ev.entity.traverse((child) => {
       if (child instanceof THREE.Mesh && child.userData.isElizabethFallback) {
         child.geometry.dispose();
-        const mat = child.material;
-        if (Array.isArray(mat)) {
-          for (const m of mat) m.dispose();
-        } else {
-          mat.dispose();
+        if (child.material instanceof THREE.Material) {
+          child.material.dispose();
         }
       }
     });
+    if (wasPlayingVoice) {
+      // Only stop audio on hard reset/exit while locked; never fade during normal encounter
+      this.audio.stopVoice('elizabeth_ward1', 0);
+    }
     this.ward1ElizabethEvent = null;
   }
 
-  private speakElizabethWard1Line(): void {
-    try {
-      if (
-        typeof window !== 'undefined' &&
-        'speechSynthesis' in window &&
-        typeof SpeechSynthesisUtterance !== 'undefined'
-      ) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(ELIZABETH_WARD1_VOICE_LINE);
-        utterance.rate = 0.86;
-        utterance.pitch = 1.38;
-        utterance.volume = Math.min(1, Math.max(0.2, this.settings.masterVolume));
-        const voices = window.speechSynthesis.getVoices();
-        const preferredFemale = voices.find((v) =>
-          /female|samantha|victoria|karen|zira|hazel|serena|susan|alice|moira/i.test(v.name)
-        );
-        if (preferredFemale) {
-          utterance.voice = preferredFemale;
-        }
-        window.speechSynthesis.speak(utterance);
-      }
-    } catch {
-      // ignore SpeechSynthesis errors on restricted browsers
-    }
+  private playElizabethWard1Voice(worldPos: { x: number; y: number; z: number }): void {
+    this.audio.playVoice('elizabeth_ward1', {
+      volume: 1.15,
+      fadeInSec: 0,
+      worldPos,
+      onEnded: () => {
+        this.releaseElizabethVoiceLock();
+      },
+      onError: () => {
+        this.releaseElizabethVoiceLock();
+      },
+    });
   }
 
   private triggerWard1ElizabethSequence(): void {
@@ -6644,6 +7107,9 @@ export class GameEngine {
     this.loungeGlitchBurst = 1.0;
     this.manualCutTear = Math.max(this.manualCutTear, 0.48);
     this.audio.dropAmbientMomentarily(1.4, 1.45);
+
+    const anchorYaw = this.yaw;
+    const anchorPitch = this.pitch;
 
     this.camera.getWorldDirection(_forwardVec);
     let backX = -_forwardVec.x;
@@ -6694,54 +7160,68 @@ export class GameEngine {
 
     const template = getLoadedModelSync(ELIZABETH_MODEL_URL);
     if (template) {
-      entity.add(
-        instantiateModelClone(template, {
-          castShadow: !this.isSoftwareGl,
-          receiveShadow: !this.isSoftwareGl,
-        })
-      );
+      const clone = instantiateModelClone(template, {
+        castShadow: true,
+        receiveShadow: true,
+      });
+      entity.add(clone);
     } else {
+      const fallbackMat = new THREE.MeshStandardMaterial({ color: 0xc9c2b4, roughness: 0.9 });
       const fallback = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18, 0.24, 1.44, 10),
-        new THREE.MeshStandardMaterial({ color: 0xc9c2b4, roughness: 0.9 })
+        new THREE.CylinderGeometry(0.18, 0.24, 1.5, 10),
+        fallbackMat
       );
-      fallback.position.y = 0.72;
+      fallback.position.y = 0.75;
+      fallback.castShadow = true;
+      fallback.receiveShadow = true;
       fallback.userData.isElizabethFallback = true;
       entity.add(fallback);
       void loadModelTemplate(ELIZABETH_MODEL_URL, DEFAULT_ELIZABETH_OPTIONS).then((tpl) => {
         if (!tpl || !this.ward1ElizabethEvent || this.ward1ElizabethEvent.entity !== entity) return;
         entity.remove(fallback);
         fallback.geometry.dispose();
-        (fallback.material as THREE.Material).dispose();
-        entity.add(
-          instantiateModelClone(tpl, {
-            castShadow: !this.isSoftwareGl,
-            receiveShadow: !this.isSoftwareGl,
-          })
-        );
+        fallbackMat.dispose();
+        const clone = instantiateModelClone(tpl, {
+          castShadow: true,
+          receiveShadow: true,
+        });
+        entity.add(clone);
       });
     }
 
     zone.root.add(entity);
-    const spawnPos = new THREE.Vector3(spawnX, 0, spawnZ);
+    const basePos = new THREE.Vector3(spawnX, 0, spawnZ);
+    const spawnPos = basePos.clone();
     this.ward1ElizabethEvent = {
-      phase: 'awaiting_look',
+      phase: 'playing_voice',
       entity,
+      basePos,
       pos: spawnPos,
+      anchorYaw,
+      anchorPitch,
       lookHoldTimer: 0,
       voiceSpoken: true,
+      voiceFailSafeTimer: 26.0,
     };
 
     this.audio.playSpatialCue('static_pop', { x: spawnX, y: 1.35, z: spawnZ }, 0.85);
     this.audio.playSpatialCue('entity_breath', { x: spawnX, y: 1.3, z: spawnZ }, 0.78);
-    this.speakElizabethWard1Line();
-    this.showWhisper(ELIZABETH_WARD1_VOICE_LINE, 9.5);
+    this.playElizabethWard1Voice({ x: spawnX, y: 1.3, z: spawnZ });
+    this.showWhisper(ELIZABETH_WARD1_VOICE_LINE, 30.0);
   }
 
   private updateWard1ElizabethEvent(dt: number): void {
     const ev = this.ward1ElizabethEvent;
     const zone = this.currentZone;
     if (!ev || !zone || zone.zoneId !== 'ward_01') return;
+
+    if (ev.phase === 'playing_voice') {
+      ev.voiceFailSafeTimer -= dt;
+      if (ev.voiceFailSafeTimer <= 0) {
+        this.releaseElizabethVoiceLock();
+      }
+      return;
+    }
 
     this.camera.getWorldDirection(_forwardVec);
     const dx = ev.pos.x - this.playerPos.x;
@@ -6768,6 +7248,14 @@ export class GameEngine {
         this.triggerHaptic([60, 40, 120]);
 
         ev.entity.parent?.remove(ev.entity);
+        ev.entity.traverse((child) => {
+          if (child instanceof THREE.Mesh && child.userData.isElizabethFallback) {
+            child.geometry.dispose();
+            if (child.material instanceof THREE.Material) {
+              child.material.dispose();
+            }
+          }
+        });
         this.ward1ElizabethEvent = null;
 
         // Nudge a nearby wheelchair ~2 inches (0.05 m) if present
@@ -6901,12 +7389,12 @@ export class GameEngine {
         this.updateCrucifixRig(dt);
         this.updateWorldAnimations(dt);
         this.needsPausedRender = true;
-      } else if (!this.isPaused) {
+      } else if (!this.isPaused && !this.tipPaused) {
         this.needsPausedRender = true;
         if (this.prologueActive) {
           this.prologueTimer += dt;
           const p = THREE.MathUtils.clamp(this.prologueTimer / 3.2, 0, 1);
-          this.camera.position.set(0, 1.65, 17.1);
+          this.camera.position.set(0, GameEngine.STANDING_EYE_HEIGHT, 17.1);
           this.camera.rotation.set(THREE.MathUtils.lerp(-0.14, 0, p), 0, 0);
           this.camera.getWorldDirection(_forwardVec);
           _camRight.crossVectors(_forwardVec, _upVec).normalize();
@@ -7055,6 +7543,8 @@ export class GameEngine {
             this.updateEnvironmentalHorror(dt);
             this.updateCombatRecovery(dt);
             this.updateLoungeEncounter(dt);
+            this.updateGeneratorCrank(dt);
+            this.updateUtilityExitTrigger();
             this.updateWard1ElizabethEvent(dt);
 
             if (this.currentZone && this.playerHits < this.maxPlayerHits) {
@@ -7087,11 +7577,16 @@ export class GameEngine {
                 playerSprinting: this.playerSprinting,
                 playerCrouching: this.isCrouching,
                 playerHidden: Boolean(this.activeHideLocker) || this.isUnderCrawlCover(),
+                playerUnderBed: !this.activeHideLocker && this.isUnderCrawlCover(),
                 playerInvisible: this.directorsPass && !this.directorSurgeonChase,
                 hideCompromised: this.hideSpotCompromised,
                 playerNoiseDb: this.noiseDb,
                 loudNoisePos: this.loudNoisePos,
                 activeLocker: lockerTarget,
+                repeatedHideSpotCount: this.lastUsedHideSpotKey
+                  ? (this.hideSpotUses.get(this.lastUsedHideSpotKey) ?? 0)
+                  : 0,
+                lastUsedHideSpotPos: this.lastUsedHideSpotPos,
                 flashlightOn: this.flashlightOn,
                 heavyTorchOn: this.heavyTorchOn,
                 allowCeilingHunt: this.directorsPass
@@ -7120,6 +7615,9 @@ export class GameEngine {
                 onOpenDoor: (door, enemyPos) => {
                   this.openDoorBySurgeon(door, enemyPos);
                 },
+                onForceOpenLocker: (lockerId, enemyPos) => {
+                  this.forceOpenLockerBySurgeon(lockerId, enemyPos);
+                },
                 onFootstep: (enemyPos, volume) => {
                   const surf = this.resolveFloorSurface(enemyPos.x, enemyPos.z);
                   this.audio.playSurgeonFootstep(
@@ -7146,10 +7644,11 @@ export class GameEngine {
                 },
                 onHauntPhaseChange: (phase) => {
                   if (phase === 'warning') {
+                    this.audio.dropAmbientMomentarily(1.2, 1.3);
                     this.audio.playUiSound('haunt_warning');
                     if (!this.hasCrucifix) {
                       this.showWhisper(
-                        'Lights flicker and distant static swells — find a cabinet or crawl under cover! (15s)',
+                        'Lights flicker rapidly — tap Flashlight OFF and hide! (20s)',
                         4.8
                       );
                     }

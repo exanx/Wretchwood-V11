@@ -441,6 +441,10 @@ export default function App() {
           onSetSurgeonChase={(chase) => engineRef.current?.setDirectorSurgeonChase(chase)}
           onJumpDownSurgeon={() => engineRef.current?.triggerDirectorSurgeonJumpDown()}
           onBanishSurgeon={() => engineRef.current?.banishDirectorSurgeon()}
+          onBringToElizabeth={() => {
+            setDirectorPanelOpen(false);
+            engineRef.current?.directorBringToElizabeth();
+          }}
           onReplayLoadingScreens={() => handleReplayLoadingScreens('hud')}
           onToggleFullscreen={toggleFullscreen}
           onOpenDiary={openDiaryModal}

@@ -302,6 +302,13 @@ export interface BuiltZone {
   slidingDoors: SlidingDoor[];
   hideLockers: HideLocker[];
   cupboards: OpenableCupboard[];
+  loungeLocker4?: {
+    doorPivot: THREE.Group;
+    keyMesh: THREE.Group;
+    currentAngle: number;
+    targetAngle: number;
+    isOpen: boolean;
+  };
   flickerLights: FlickerLight[];
   lightSwitches: LightSwitch[];
   aquariums: AquariumUnit[];
@@ -347,6 +354,7 @@ export function buildZoneWorld(
   const slidingDoors: SlidingDoor[] = [];
   const hideLockers: HideLocker[] = [];
   const cupboards: OpenableCupboard[] = [];
+  let loungeLocker4: BuiltZone['loungeLocker4'] = undefined;
   const flickerLights: FlickerLight[] = [];
   const lightSwitches: LightSwitch[] = [];
   const aquariums: AquariumUnit[] = [];
@@ -7884,7 +7892,7 @@ export function buildZoneWorld(
     addOpenDoorway('x', 8.7, -1.8, 2.0);
     addWall(9.7, -1.8, 10.4, -1.8);
     addFloorThreshold('x', 8.7, -1.8, 1.94, matBrass);
-    addRoomPlaque(8.7, 2.86, -1.68, 0, 'FORENSIC WING ->');
+    addRoomPlaque(8.7, 2.86, -1.68, 0, 'FORENSIC & LOUNGE ->');
     addWall(10.4, -7.5, 10.4, -1.8);
     addCarvedSightlineWindow('z', 10.4, -9.0, -10.5, -7.5, 1.8, 1.45, 1.82, matSageWall);
 
@@ -8069,17 +8077,79 @@ export function buildZoneWorld(
     root.add(lampGroup);
 
     // 6-Unit Louvered Steel Physician Lockers along East Wall (x = 5.44, z: -15.5..-12.0) + Changing Bench
+    // Locker #4 (index 3, world z = -13.47) is built with a hollow interior, hinged outward door, and brass key inside.
     const lockerBank = new THREE.Group();
     lockerBank.position.set(5.44, 0, -13.75);
     const lockerW = 0.56;
     const lockerCount = 6;
     const totalLockerLen = lockerW * lockerCount;
-    const bankBody = new THREE.Mesh(
-      track(new THREE.BoxGeometry(0.54, 1.96, totalLockerLen + 0.04)),
+
+    const locker4Idx = 3;
+    const leftLen = lockerW * locker4Idx;
+    const leftBody = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.54, 1.96, leftLen + 0.02)),
       matLockerSteel
     );
-    bankBody.position.y = 0.98;
-    lockerBank.add(bankBody);
+    leftBody.position.set(0, 0.98, -totalLockerLen / 2 + leftLen / 2 - 0.01);
+    lockerBank.add(leftBody);
+
+    const rightCount = lockerCount - locker4Idx - 1;
+    const rightLen = lockerW * rightCount;
+    const rightBody = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.54, 1.96, rightLen + 0.02)),
+      matLockerSteel
+    );
+    rightBody.position.set(0, 0.98, totalLockerLen / 2 - rightLen / 2 + 0.01);
+    lockerBank.add(rightBody);
+
+    // Hollow recessed interior for Locker #4 (back wall, bottom, top, inner shelves, dark lining)
+    const l4z = -totalLockerLen / 2 + (locker4Idx + 0.5) * lockerW;
+    const matLockerInterior = track(
+      new THREE.MeshStandardMaterial({ color: 0x1b211d, roughness: 0.9, metalness: 0.35 })
+    );
+    const l4Back = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.04, 1.92, lockerW)),
+      matLockerInterior
+    );
+    l4Back.position.set(0.25, 0.98, l4z);
+    const l4Floor = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.52, 0.05, lockerW)),
+      matLockerInterior
+    );
+    l4Floor.position.set(0, 0.04, l4z);
+    const l4Ceil = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.52, 0.05, lockerW)),
+      matLockerInterior
+    );
+    l4Ceil.position.set(0, 1.92, l4z);
+    const l4MidShelf = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.46, 0.03, lockerW - 0.04)),
+      matDarkMetal
+    );
+    l4MidShelf.position.set(0.02, 1.02, l4z);
+    const l4TopShelf = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.46, 0.03, lockerW - 0.04)),
+      matDarkMetal
+    );
+    l4TopShelf.position.set(0.02, 1.48, l4z);
+    lockerBank.add(l4Back, l4Floor, l4Ceil, l4MidShelf, l4TopShelf);
+
+    // Visible brass Utility Plant Key sitting inside Locker #4 on the middle shelf
+    const l4KeyGroup = new THREE.Group();
+    l4KeyGroup.position.set(-0.04, 1.055, l4z);
+    l4KeyGroup.rotation.y = 0.42;
+    const keyRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.036, 0.005, 8, 16)), matStainless);
+    keyRing.rotation.x = Math.PI / 2;
+    const keyBow = new THREE.Mesh(track(new THREE.TorusGeometry(0.022, 0.005, 8, 12)), matBrass);
+    keyBow.rotation.x = Math.PI / 2;
+    keyBow.position.set(0.048, 0, 0);
+    const keyBlade = new THREE.Mesh(track(new THREE.BoxGeometry(0.072, 0.008, 0.015)), matBrass);
+    keyBlade.position.set(0.098, 0, 0);
+    const keyTooth = new THREE.Mesh(track(new THREE.BoxGeometry(0.018, 0.008, 0.018)), matBrass);
+    keyTooth.position.set(0.122, 0, 0.014);
+    l4KeyGroup.add(keyRing, keyBow, keyBlade, keyTooth);
+    lockerBank.add(l4KeyGroup);
+
     const bankTopTrim = new THREE.Mesh(
       track(new THREE.BoxGeometry(0.58, 0.06, totalLockerLen + 0.08)),
       matDarkMetal
@@ -8088,22 +8158,53 @@ export function buildZoneWorld(
     lockerBank.add(bankTopTrim);
     for (let li = 0; li < lockerCount; li++) {
       const lz = -totalLockerLen / 2 + (li + 0.5) * lockerW;
-      const doorPanel = new THREE.Mesh(
-        track(new THREE.BoxGeometry(0.03, 1.84, lockerW - 0.04)),
-        matLockerSteel
-      );
-      doorPanel.position.set(-0.275, 0.98, lz);
-      lockerBank.add(doorPanel);
-      for (const vy of [1.62, 1.68, 1.74, 0.26, 0.32]) {
-        const louver = new THREE.Mesh(track(new THREE.BoxGeometry(0.015, 0.02, 0.34)), matDarkMetal);
-        louver.position.set(-0.295, vy, lz);
-        lockerBank.add(louver);
+      const doorW = lockerW - 0.04;
+      if (li === locker4Idx) {
+        // Hinged door on the south edge (lz + doorW/2) swinging outward into the room (+rotY -> -X)
+        const doorPivot = new THREE.Group();
+        doorPivot.position.set(-0.275, 0.98, lz + doorW / 2);
+        const doorPanel = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.03, 1.84, doorW)),
+          matLockerSteel
+        );
+        doorPanel.position.set(0, 0, -doorW / 2);
+        doorPivot.add(doorPanel);
+        for (const vy of [0.64, 0.70, 0.76, -0.72, -0.66]) {
+          const louver = new THREE.Mesh(track(new THREE.BoxGeometry(0.015, 0.02, 0.34)), matDarkMetal);
+          louver.position.set(-0.02, vy, -doorW / 2);
+          doorPivot.add(louver);
+        }
+        const handle = new THREE.Mesh(track(new THREE.BoxGeometry(0.03, 0.14, 0.03)), matStainless);
+        handle.position.set(-0.03, 0.08, -doorW + 0.08);
+        const plate = new THREE.Mesh(track(new THREE.BoxGeometry(0.012, 0.045, 0.11)), matBrass);
+        plate.position.set(-0.02, 0.50, -doorW / 2);
+        doorPivot.add(handle, plate);
+        lockerBank.add(doorPivot);
+        loungeLocker4 = {
+          doorPivot,
+          keyMesh: l4KeyGroup,
+          currentAngle: 0,
+          targetAngle: 0,
+          isOpen: false,
+        };
+      } else {
+        const doorPanel = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.03, 1.84, doorW)),
+          matLockerSteel
+        );
+        doorPanel.position.set(-0.275, 0.98, lz);
+        lockerBank.add(doorPanel);
+        for (const vy of [1.62, 1.68, 1.74, 0.26, 0.32]) {
+          const louver = new THREE.Mesh(track(new THREE.BoxGeometry(0.015, 0.02, 0.34)), matDarkMetal);
+          louver.position.set(-0.295, vy, lz);
+          lockerBank.add(louver);
+        }
+        const handle = new THREE.Mesh(track(new THREE.BoxGeometry(0.03, 0.14, 0.03)), matStainless);
+        handle.position.set(-0.305, 1.06, lz + 0.18);
+        const plate = new THREE.Mesh(track(new THREE.BoxGeometry(0.012, 0.045, 0.11)), matBrass);
+        plate.position.set(-0.295, 1.48, lz);
+        lockerBank.add(handle, plate);
       }
-      const handle = new THREE.Mesh(track(new THREE.BoxGeometry(0.03, 0.14, 0.03)), matStainless);
-      handle.position.set(-0.305, 1.06, lz + 0.18);
-      const plate = new THREE.Mesh(track(new THREE.BoxGeometry(0.012, 0.045, 0.11)), matBrass);
-      plate.position.set(-0.295, 1.48, lz);
-      lockerBank.add(handle, plate);
     }
     addHideLocker('hide_locker_lounge', 5.42, -16.35, -Math.PI / 2, 'Doctors’ Lounge Locker');
     enablePropShadows(lockerBank);
@@ -8235,7 +8336,7 @@ export function buildZoneWorld(
       8.7,
       -10.5,
       0,
-      'Restricted Forensic Wing',
+      'Restricted Forensic Wing and Doctors Lounge',
       'Enter Standalone Forensic & Detention Wing',
       'forensic_wing',
       matMetal,
@@ -8245,7 +8346,7 @@ export function buildZoneWorld(
     );
     colliders.push({ minX: 7.72, maxX: 9.68, minZ: -10.66, maxZ: -10.34, active: true });
     addFloorThreshold('x', 8.7, -10.5, 1.94, matStainless);
-    addRoomPlaque(8.7, 2.94, -10.38, 0, 'FORENSIC WING');
+    addRoomPlaque(8.7, 2.94, -10.38, 0, 'FORENSIC & LOUNGE');
 
     addBreakerCabinet(
       'breaker_service_cabinet',
@@ -10388,7 +10489,7 @@ export function buildZoneWorld(
       14.0,
       0,
       -Math.PI / 2,
-      'Return to Forensic Wing',
+      'Return to Forensic Wing and Doctors Lounge',
       'Step back into Forensic Detention Vestibule',
       'forensic_wing',
       matMetal,
@@ -10397,7 +10498,7 @@ export function buildZoneWorld(
       { kickplateBrass: true, frostedGlass: true }
     );
     colliders.push({ minX: 13.86, maxX: 14.14, minZ: -1.0, maxZ: 1.0, active: true });
-    addRoomPlaque(13.88, 2.94, 0, -Math.PI / 2, 'FORENSIC WING');
+    addRoomPlaque(13.88, 2.94, 0, -Math.PI / 2, 'FORENSIC & LOUNGE');
 
     // Entry Hall North Wall & Intake/Locker Furnishings
     addWall(4.0, -3.2, 14.0, -3.2, 3.6, matPrisonWall);
@@ -18548,6 +18649,7 @@ export function buildZoneWorld(
     slidingDoors,
     hideLockers,
     cupboards,
+    loungeLocker4,
     flickerLights,
     lightSwitches,
     aquariums,

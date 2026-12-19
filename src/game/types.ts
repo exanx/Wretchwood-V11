@@ -149,6 +149,7 @@ export interface OnboardingTipData {
   stepLabel: string;
   title: string;
   detail: string;
+  isMajor?: boolean;
 }
 
 export type DirectorSurgeonMode = 'floor' | 'ceiling';

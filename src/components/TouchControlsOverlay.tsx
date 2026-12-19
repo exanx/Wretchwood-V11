@@ -259,9 +259,9 @@ const TouchControlsOverlayComponent: React.FC<TouchControlsOverlayProps> = ({
               className={`inline-flex min-h-[44px] min-w-[78px] items-center justify-center gap-1.5 border px-3 py-2 font-mono-osd text-xs transition-colors whitespace-nowrap shrink-0 touch-none ${
                 hud.isHoldingBreath
                   ? hud.breathStabilized
-                    ? 'border-[#10B981] bg-[#10B981] font-semibold text-black'
-                    : 'border-[#F59E0B] bg-[#F59E0B] font-semibold text-black'
-                  : 'border-[#2C3540] bg-[#090B0E]/85 text-[#E8E6E1]'
+                    ? 'border-[#52c844] bg-[#52c844] font-semibold text-[#060807]'
+                    : 'border-[#9be890] bg-[#9be890] font-semibold text-[#060807]'
+                  : 'border-[#242D26] bg-[#060807]/88 text-[#DDFBE0]'
               }`}
               aria-label="Hold breath while hiding"
             >
@@ -276,10 +276,10 @@ const TouchControlsOverlayComponent: React.FC<TouchControlsOverlayProps> = ({
               onClick={() => setSprintLocked((prev) => !prev)}
               className={`inline-flex min-h-[44px] min-w-[78px] items-center justify-center gap-1.5 border px-3 py-2 font-mono-osd text-xs transition-colors whitespace-nowrap shrink-0 touch-none ${
                 hud.isCrouching || hud.isHiddenInLocker
-                  ? 'border-[#1F252D] bg-[#090B0E]/60 text-[#4B5563]'
+                  ? 'border-[#18201A] bg-[#060807]/60 text-[#4B5E4E]'
                   : sprintLocked
-                    ? 'border-[#F59E0B] bg-[#F59E0B] font-semibold text-black'
-                    : 'border-[#2C3540] bg-[#090B0E]/85 text-[#E8E6E1]'
+                    ? 'border-[#52c844] bg-[#52c844] font-semibold text-[#060807]'
+                    : 'border-[#242D26] bg-[#060807]/88 text-[#DDFBE0]'
               }`}
             >
               <PersonStanding className="h-4 w-4" />
@@ -293,8 +293,8 @@ const TouchControlsOverlayComponent: React.FC<TouchControlsOverlayProps> = ({
             onClick={onToggleCrouch}
             className={`inline-flex min-h-[44px] min-w-[78px] items-center justify-center gap-1.5 border px-3 py-2 font-mono-osd text-xs transition-colors whitespace-nowrap shrink-0 touch-none ${
               hud.isCrouching
-                ? 'border-[#F59E0B] bg-[#F59E0B] font-semibold text-black'
-                : 'border-[#2C3540] bg-[#090B0E]/85 text-[#E8E6E1]'
+                ? 'border-[#52c844] bg-[#52c844] font-semibold text-[#060807]'
+                : 'border-[#242D26] bg-[#060807]/88 text-[#DDFBE0]'
             }`}
           >
             <ChevronDown className="h-4 w-4" />
@@ -310,18 +310,18 @@ const TouchControlsOverlayComponent: React.FC<TouchControlsOverlayProps> = ({
           onTouchCancel={handleStickTouchEnd}
           className={`relative flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-full border touch-none transition-colors ${
             stickActive
-              ? 'border-[#F59E0B]/80 bg-[#090B0E]/80'
-              : 'border-[#2C3540] bg-[#090B0E]/60'
+              ? 'border-[#52c844]/85 bg-[#060807]/82'
+              : 'border-[#242D26] bg-[#060807]/62'
           }`}
           aria-label="Movement thumbstick"
         >
-          <div className="pointer-events-none h-20 w-20 sm:h-22 sm:w-22 rounded-full border border-white/15" />
+          <div className="pointer-events-none h-20 w-20 sm:h-22 sm:w-22 rounded-full border border-[#B8F2B0]/15" />
           <div
             ref={knobRef}
             className={`pointer-events-none absolute h-11 w-11 sm:h-12 sm:w-12 rounded-full border transition-colors ${
               stickActive
-                ? 'border-[#F59E0B] bg-[#F59E0B]/90'
-                : 'border-[#E8E6E1]/60 bg-[#E8E6E1]/30'
+                ? 'border-[#52c844] bg-[#52c844]/90'
+                : 'border-[#B8F2B0]/55 bg-[#B8F2B0]/25'
             }`}
             style={{ transform: 'translate3d(0px, 0px, 0)' }}
           />
@@ -356,8 +356,8 @@ const TouchControlsOverlayComponent: React.FC<TouchControlsOverlayProps> = ({
           disabled={!canInteract}
           className={`inline-flex min-h-[48px] min-w-[132px] max-w-[196px] items-center justify-center gap-2 border px-3.5 py-2 font-mono-osd text-xs transition-colors touch-none ${
             canInteract
-              ? 'border-[#F59E0B] bg-[#F59E0B] font-semibold text-black active:bg-[#FBBF24]'
-              : 'border-[#232A33] bg-[#090B0E]/75 text-[#6B7280]'
+              ? 'border-[#52c844] bg-[#52c844] font-semibold text-[#060807] active:bg-[#9be890]'
+              : 'border-[#1E2620] bg-[#060807]/78 text-[#5B6B5E]'
           }`}
         >
           <Hand className="h-4 w-4 shrink-0" />
@@ -369,9 +369,9 @@ const TouchControlsOverlayComponent: React.FC<TouchControlsOverlayProps> = ({
             type="button"
             onTouchStart={(e) => e.stopPropagation()}
             onClick={onOpenDiary}
-            className="relative inline-flex min-h-[44px] min-w-[74px] items-center justify-center gap-1.5 border border-[#2C3540] bg-[#090B0E]/85 px-2.5 py-2 font-mono-osd text-xs text-[#E8E6E1] active:border-[#F59E0B] whitespace-nowrap shrink-0 touch-none"
+            className="relative inline-flex min-h-[44px] min-w-[74px] items-center justify-center gap-1.5 border border-[#242D26] bg-[#060807]/88 px-2.5 py-2 font-mono-osd text-xs text-[#DDFBE0] active:border-[#52c844] whitespace-nowrap shrink-0 touch-none"
           >
-            <BookOpen className="h-4 w-4 text-[#F59E0B]" />
+            <BookOpen className="h-4 w-4 text-[#52c844]" />
             <span>Notebook</span>
             {hud.notebookUnread && (
               <span
@@ -387,8 +387,8 @@ const TouchControlsOverlayComponent: React.FC<TouchControlsOverlayProps> = ({
             onClick={onToggleLamp}
             className={`inline-flex min-h-[44px] min-w-[74px] items-center justify-center gap-1.5 border px-2.5 py-2 font-mono-osd text-xs whitespace-nowrap shrink-0 touch-none ${
               hud.flashlightOn
-                ? 'border-[#F59E0B] bg-[#F59E0B] font-semibold text-black'
-                : 'border-[#2C3540] bg-[#090B0E]/85 text-[#E8E6E1]'
+                ? 'border-[#52c844] bg-[#52c844] font-semibold text-[#060807]'
+                : 'border-[#242D26] bg-[#060807]/88 text-[#DDFBE0]'
             }`}
           >
             <Flashlight className="h-4 w-4" />
@@ -401,8 +401,8 @@ const TouchControlsOverlayComponent: React.FC<TouchControlsOverlayProps> = ({
             onClick={onToggleNightVision}
             className={`inline-flex min-h-[44px] min-w-[74px] items-center justify-center gap-1.5 border px-2.5 py-2 font-mono-osd text-xs whitespace-nowrap shrink-0 touch-none ${
               hud.nightVisionOn
-                ? 'border-[#10B981] bg-[#10B981] font-semibold text-black'
-                : 'border-[#2C3540] bg-[#090B0E]/85 text-[#E8E6E1]'
+                ? 'border-[#52c844] bg-[#52c844] font-semibold text-[#060807]'
+                : 'border-[#242D26] bg-[#060807]/88 text-[#DDFBE0]'
             }`}
           >
             <Eye className="h-4 w-4" />
@@ -415,8 +415,8 @@ const TouchControlsOverlayComponent: React.FC<TouchControlsOverlayProps> = ({
             onClick={onToggleZoom}
             className={`inline-flex min-h-[44px] min-w-[74px] items-center justify-center gap-1.5 border px-2.5 py-2 font-mono-osd text-xs whitespace-nowrap shrink-0 touch-none ${
               hud.zoomLevel > 1.2
-                ? 'border-[#F59E0B] bg-[#F59E0B] font-semibold text-black'
-                : 'border-[#2C3540] bg-[#090B0E]/85 text-[#E8E6E1]'
+                ? 'border-[#52c844] bg-[#52c844] font-semibold text-[#060807]'
+                : 'border-[#242D26] bg-[#060807]/88 text-[#DDFBE0]'
             }`}
           >
             <ZoomIn className="h-4 w-4" />
@@ -432,8 +432,8 @@ const TouchControlsOverlayComponent: React.FC<TouchControlsOverlayProps> = ({
               onClick={onToggleHeavyTorch}
               className={`col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 border px-2.5 py-2 font-mono-osd text-xs whitespace-nowrap shrink-0 touch-none ${
                 hud.heavyTorchOn
-                  ? 'border-[#F59E0B] bg-[#F59E0B] font-semibold text-black'
-                  : 'border-[#2C3540] bg-[#090B0E]/85 text-[#E8E6E1]'
+                  ? 'border-[#52c844] bg-[#52c844] font-semibold text-[#060807]'
+                  : 'border-[#242D26] bg-[#060807]/88 text-[#DDFBE0]'
               }`}
             >
               <Sun className="h-4 w-4" />
@@ -449,8 +449,8 @@ const TouchControlsOverlayComponent: React.FC<TouchControlsOverlayProps> = ({
                 onClick={onToggleCrucifix}
                 className={`inline-flex min-h-[44px] min-w-[74px] items-center justify-center gap-1.5 border px-2.5 py-2 font-mono-osd text-xs whitespace-nowrap shrink-0 touch-none ${
                   hud.crucifixHeld
-                    ? 'border-[#F59E0B] bg-[#F59E0B] font-semibold text-black'
-                    : 'border-[#2C3540] bg-[#090B0E]/85 text-[#E8E6E1]'
+                    ? 'border-[#52c844] bg-[#52c844] font-semibold text-[#060807]'
+                    : 'border-[#242D26] bg-[#060807]/88 text-[#DDFBE0]'
                 }`}
               >
                 <svg viewBox="0 0 16 16" className="h-4 w-4 fill-current" aria-hidden="true">
@@ -466,10 +466,10 @@ const TouchControlsOverlayComponent: React.FC<TouchControlsOverlayProps> = ({
                 onClick={onCastCrucifix}
                 className={`inline-flex min-h-[44px] min-w-[74px] items-center justify-center gap-1.5 border px-2.5 py-2 font-mono-osd text-xs whitespace-nowrap shrink-0 touch-none ${
                   hud.crucifixCooldown > 0
-                    ? 'border-[#1F252D] bg-[#090B0E]/65 text-[#6B7280]'
+                    ? 'border-[#18201A] bg-[#060807]/65 text-[#5B6B5E]'
                     : hud.crucifixHeld
-                      ? 'border-[#F59E0B] bg-[#1C1408] text-[#FBBF24] active:bg-[#F59E0B] active:text-black'
-                      : 'border-[#2C3540] bg-[#090B0E]/85 text-[#E8E6E1]'
+                      ? 'border-[#52c844] bg-[#0F1E12] text-[#B8F2B0] active:bg-[#52c844] active:text-[#060807]'
+                      : 'border-[#242D26] bg-[#060807]/88 text-[#DDFBE0]'
                 }`}
               >
                 <Shield className="h-4 w-4" />

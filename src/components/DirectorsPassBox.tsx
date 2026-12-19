@@ -33,23 +33,23 @@ export const DirectorsPassBox: React.FC<DirectorsPassBoxProps> = ({
 
   return (
     <div
-      className={`border border-[#232A33] bg-[#0E1217] ${
+      className={`border border-[#242D26] bg-[#0C110D] ${
         compact ? 'p-3 space-y-2' : 'p-4 space-y-2.5'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-mono-osd text-xs text-white">
-          <KeyRound className="h-3.5 w-3.5 text-[#F59E0B]" />
+        <div className="flex items-center gap-2 font-mono-osd text-xs text-[#E8FCE5]">
+          <KeyRound className="h-3.5 w-3.5 text-[#52c844]" />
           <span>Director’s Pass</span>
         </div>
-        <span className={`font-mono-osd text-[11px] ${active ? 'text-[#10B981]' : 'text-[#9CA3AF]'}`}>
+        <span className={`font-mono-osd text-[11px] ${active ? 'text-[#52c844]' : 'text-[#8E9B90]'}`}>
           {active ? 'ACTIVE' : 'LOCKED'}
         </span>
       </div>
 
       {active ? (
         <div className="space-y-2.5 pt-0.5">
-          <span className="block text-xs text-[#D1D5DB]">
+          <span className="block text-xs text-[#C4D3C6]">
             All wings, keys &amp; breaker unlocked · All facility logs &amp; torch · Unlimited stamina &amp; battery · Wing fast-travel
           </span>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -69,7 +69,7 @@ export const DirectorsPassBox: React.FC<DirectorsPassBoxProps> = ({
                 onDisable();
                 setFeedback(null);
               }}
-              className="min-h-[36px] border border-[#2C3540] bg-[#14181F] px-2.5 py-1.5 font-mono-osd text-[11px] text-[#E8E6E1] hover:border-[#E53935] hover:text-white whitespace-nowrap shrink-0"
+              className="min-h-[36px] border border-[#242D26] bg-[#121814] px-2.5 py-1.5 font-mono-osd text-[11px] text-[#DDFBE0] hover:border-[#E53935] hover:text-white whitespace-nowrap shrink-0"
             >
               Disable
             </button>
@@ -88,11 +88,11 @@ export const DirectorsPassBox: React.FC<DirectorsPassBoxProps> = ({
             aria-label="Director's Pass code"
             autoComplete="off"
             spellCheck={false}
-            className="min-w-0 flex-1 border border-[#232A33] bg-[#050608] px-3 py-1.5 font-mono-osd text-xs text-white placeholder:text-[#6B7280] focus:border-[#F59E0B] focus:outline-none"
+            className="min-w-0 flex-1 border border-[#242D26] bg-[#060807] px-3 py-1.5 font-mono-osd text-xs text-[#E8FCE5] placeholder:text-[#6B7A6D] focus:border-[#52c844] focus:outline-none"
           />
           <button
             type="submit"
-            className="border border-[#2C3540] bg-[#14181F] px-3 py-1.5 font-mono-osd text-xs text-white hover:border-[#F59E0B] hover:bg-[#1E242B] whitespace-nowrap shrink-0"
+            className="border border-[#242D26] bg-[#121814] px-3 py-1.5 font-mono-osd text-xs text-[#DDFBE0] hover:border-[#52c844] hover:bg-[#18201A] whitespace-nowrap shrink-0"
           >
             Apply
           </button>
